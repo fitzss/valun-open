@@ -1,0 +1,46 @@
+From: leader-fix-auth-bypass
+
+--- a/src/api/auth.py
++++ b/src/api/auth.py
+@@ -45,6 +45,10 @@ def authenticate_request(request):
+         return False
+     
+     # Validate token format and expiration
++    # Additional security check: ensure token is not tampered
++    if not validate_token_signature(token):
++        return False
++    
+     # Check if token exists in database
+     token_record = Token.query.filter_by(token=token).first()
+     if not token_record or token_record.expired_at < datetime.utcnow():
+@@ -58,6 +62,10 @@ def authenticate_request(request):
+         return False
+     
+     return True
++
++
+def validate_token_signature(token):
+    """Validate JWT token signature to prevent tampering"""
+    try:
+        jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
+        return True
+    except jwt.InvalidTokenError:
+        return False
+--- a/tests/test_auth.py
++++ b/tests/test_auth.py
+@@ -45,6 +45,15 @@ class TestAuthentication(unittest.TestCase):
+         self.assertFalse(auth.authenticate_request(request))
+     
+     def test_expired_token(self):
++        # Test tampered token detection
++        tampered_token = jwt.encode(
++            {'user_id': 1, 'exp': datetime.utcnow() + timedelta(hours=1)},
++            'wrong_secret',  # Wrong secret key
++            algorithm='HS256'
++        )
++        request = Request(method='GET', headers={'Authorization': f'Bearer {tampered_token}'})
++        self.assertFalse(auth.authenticate_request(request))
++        
+         # Test expired token
+         expired_token = jwt.encode(
+             {'user_id': 1, 'exp': datetime.utcnow() - timedelta(hours=1)},
