@@ -1146,5 +1146,79 @@ class PayoutWatchActionTest(ActionBase):
         self.assertEqual(os.listdir(self.runner_temp), [])
 
 
+class TestClaimStatusMode(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.out_path = os.path.join(self.tmp.name, 'output.txt')
+        self.sum_path = os.path.join(self.tmp.name, 'summary.md')
+        self.ev_path = os.path.join(self.tmp.name, 'event.json')
+
+    def _run(self, extra_env, result=None, error=None):
+        fake = mock.MagicMock()
+        if error:
+            fake.claim_status.side_effect = error
+        else:
+            fake.claim_status.return_value = result or {
+                'protocol': 'valun-gh-claim-status/1',
+                'network': 'valun-testnet-1',
+                'repo': REPO,
+                'issue': 27,
+                'stage': 'payout_offered',
+                'bill': {'bill_id': 'vb_1234', 'award': {'deal_id': DEAL}},
+                'claim': {'ok': True, 'code': 'claimed'},
+                'payout_deal': {'deal_id': DEAL},
+                'next_command': f'uvx --from {vgh.CLIENT_PIN} valun gh accept-payout {DEAL} --wait',
+            }
+        env = {
+            'INPUT_MODE': 'claim-status',
+            'INPUT_SERVER': 'https://valun.tech',
+            'GITHUB_OUTPUT': self.out_path,
+            'GITHUB_STEP_SUMMARY': self.sum_path,
+            'GITHUB_REPOSITORY': REPO,
+        }
+        env.update(extra_env)
+        buf = io.StringIO()
+        rc = runner.main(env=env, out=buf, valun_client=fake)
+        return rc, buf.getvalue(), fake
+
+    def test_explicit_inputs_and_sanitized_outputs(self):
+        rc, out, fake = self._run(
+            {'INPUT_REPO': 'fitzss/valun-open', 'INPUT_ISSUE': '27', 'INPUT_CLAIMANT': 'alice', 'INPUT_GITHUB_AUTHOR': 'octo'},
+            result={
+                'stage': 'payout_offered\nline2',
+                'bill': {'bill_id': 'vb_99\r\n'},
+                'claim': {'code': 'ok\x00'},
+                'payout_deal': {'deal_id': 'vd_abc'},
+                'next_command': 'valun gh accept-payout vd_abc\n--wait',
+            },
+        )
+        self.assertEqual(rc, 0, out)
+        fake.claim_status.assert_called_once_with('fitzss/valun-open', 27, claimant='alice', github_author='octo', gh_token=None)
+        outs = parse_outputs(open(self.out_path, encoding='utf-8').read())
+        self.assertEqual(outs['ok'], 'true')
+        self.assertEqual(outs['mode'], 'claim-status')
+        self.assertEqual(outs['stage'], 'payout_offered line2')
+        self.assertEqual(outs['bill-id'], 'vb_99')
+        self.assertEqual(outs['deal-id'], 'vd_abc')
+        self.assertEqual(outs['next-command'], 'valun gh accept-payout vd_abc --wait')
+        self.assertEqual(outs['verdict'], 'ok')
+        summary = open(self.sum_path, encoding='utf-8').read()
+        self.assertIn('fitzss/valun-open#27', summary)
+        self.assertIn('vd_abc', summary)
+
+    def test_event_payload_infers_issue(self):
+        with open(self.ev_path, 'w', encoding='utf-8') as f:
+            json.dump({'issue': {'number': 42}}, f)
+        rc, out, fake = self._run({'GITHUB_EVENT_PATH': self.ev_path})
+        self.assertEqual(rc, 0, out)
+        fake.claim_status.assert_called_once_with(REPO, 42, claimant=None, github_author=None, gh_token=None)
+
+    def test_invalid_issue_refused(self):
+        rc, out, _ = self._run({'INPUT_ISSUE': 'abc'})
+        self.assertEqual(rc, 2)
+        self.assertIn('bad_input', out)
+
+
 if __name__ == '__main__':
     unittest.main()

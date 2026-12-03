@@ -380,6 +380,23 @@ Use the joined profile named by your claim. For a named profile, place `--profil
 
 On **`valun-testnet-1`**, Credits, tERG and test reserves carry **no real-money value**.
 
+## Mode 5: `claim-status`
+
+Read-only status check wrapping `Client.claim_status` (`valun gh claim-status`) for CI workflows and contributors:
+
+```yaml
+- name: Check Valun claim status
+  uses: fitzss/valun-open@v0.8.29
+  with:
+    mode: claim-status
+    repo: OWNER/REPO
+    issue: '123'
+    claimant: YOUR-HANDLE
+```
+
+- **Inputs:** `repo` (defaults to `$GITHUB_REPOSITORY`), `issue` (positive integer, or inferred from an `issue`/`pull_request` event), optional `claimant`, optional `github-author`.
+- **Outputs:** `ok`, `mode`, `stage`, `bill-id`, `deal-id`, `next-command`, `verdict`, `summary-json`, plus a Markdown summary written to `$GITHUB_STEP_SUMMARY`.
+
 Report the event actually observed: a signed bill, an offered or accepted payout, an issued note, a transfer, a counter presentment, a signed set-off, a tracker commitment or an on-chain redemption. Keep pending states pending.
 
 A verified signature establishes what a key signed. It does not prove live collateral, current spendable holdings, external monetary settlement or the quality of contributed work. Tracker netting is **committed, not final**; a set-off settles nothing externally. Read the [Trust model](https://valun.tech/trust) for the operator assumptions.

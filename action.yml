@@ -11,9 +11,25 @@ branding:
 
 inputs:
   mode:
-    description: "gate-pr (default), audit-pr, verify-bundles, or payout-watch"
+    description: "gate-pr (default), audit-pr, verify-bundles, payout-watch, or claim-status"
     required: false
     default: 'gate-pr'
+  repo:
+    description: "claim-status: owner/repo (defaults to GITHUB_REPOSITORY)"
+    required: false
+    default: ''
+  issue:
+    description: "claim-status: positive issue or pull request number (or inferred from event)"
+    required: false
+    default: ''
+  claimant:
+    description: "claim-status: optional Valun claimant handle or participant id"
+    required: false
+    default: ''
+  github-author:
+    description: "claim-status: optional GitHub login when inspecting issue claims"
+    required: false
+    default: ''
   payee:
     description: "gate-pr: the maintainer's Valun handle or participant id (vp_...)"
     required: false
@@ -85,6 +101,18 @@ outputs:
   summary-json:
     description: "the mode's summary as JSON (no secret in it)"
     value: ${{ steps.valun.outputs.summary-json }}
+  stage:
+    description: "claim-status: current bounty claim lifecycle stage"
+    value: ${{ steps.valun.outputs.stage }}
+  bill-id:
+    description: "claim-status: verified Valun bill id, if any"
+    value: ${{ steps.valun.outputs.bill-id }}
+  deal-id:
+    description: "claim-status: payout or award deal id, if any"
+    value: ${{ steps.valun.outputs.deal-id }}
+  next-command:
+    description: "claim-status: suggested next valun CLI command, if any"
+    value: ${{ steps.valun.outputs.next-command }}
 
 runs:
   using: 'composite'
@@ -121,6 +149,10 @@ runs:
         INPUT_VALUN_PROFILE_JSON: ${{ inputs.valun-profile-json }}
         INPUT_SERVER: ${{ inputs.server }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_ISSUE: ${{ inputs.issue }}
+        INPUT_CLAIMANT: ${{ inputs.claimant }}
+        INPUT_GITHUB_AUTHOR: ${{ inputs.github-author }}
       run: |
         set -euo pipefail
         if [ -d "${GITHUB_ACTION_PATH}/python/src/valun" ]; then

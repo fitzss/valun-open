@@ -63,7 +63,7 @@ from valun import harness as vharness     # noqa: E402
 from valun import payout_watch as vpw     # noqa: E402
 from valun import presentment as vpr      # noqa: E402
 
-MODES = ('gate-pr', 'audit-pr', 'verify-bundles', 'payout-watch')
+MODES = ('gate-pr', 'audit-pr', 'verify-bundles', 'payout-watch', 'claim-status')
 STICKY_MARKER = '<!-- valun-pr-gate -->'
 STICKY_AUDIT_MARKER = '<!-- valun-pr-audit -->'
 STICKY_AUTHORS = ('github-actions[bot]',)
@@ -925,6 +925,90 @@ def run_payout_watch(env, out, *, client_factory=None, gh_client=None):
     return code
 
 
+def _single_line(value):
+    """Strip CR, LF, NUL and other ASCII control characters for safe single-line $GITHUB_OUTPUT values."""
+    if value is None:
+        return ''
+    s = str(value).replace('\r', ' ').replace('\n', ' ').replace('\x00', '')
+    return ''.join(ch if ord(ch) >= 32 and ord(ch) != 127 else ' ' for ch in s).strip()
+
+
+def _claim_repo(env, event):
+    repo = (env.get('INPUT_REPO') or env.get('GITHUB_REPOSITORY') or '').strip()
+    if not repo and isinstance(event.get('repository'), dict):
+        repo = str(event['repository'].get('full_name') or '').strip()
+    if not vpr.repo_ok(repo):
+        raise ActionError('bad_input', 'repo is owner/repo')
+    return repo
+
+
+def _claim_issue_number(env, event):
+    raw = (env.get('INPUT_ISSUE') or '').strip()
+    if raw:
+        if not _PR_NUMBER_RE.fullmatch(raw):
+            raise ActionError('bad_input', 'issue is a positive whole number')
+        n = int(raw)
+        if n > vc.CLAIM_ISSUE_MAX:
+            raise ActionError('bad_input', f'issue is at most {vc.CLAIM_ISSUE_MAX:,}')
+        return n
+    issue_obj = event.get('issue') if isinstance(event.get('issue'), dict) else {}
+    pr_obj = event.get('pull_request') if isinstance(event.get('pull_request'), dict) else {}
+    n = vc.js_safe_int(issue_obj.get('number')) or vc.js_safe_int(pr_obj.get('number')) or vc.js_safe_int(event.get('number'))
+    if n is None or n < 1 or n > vc.CLAIM_ISSUE_MAX:
+        raise ActionError('bad_input', 'issue is required (or inferred from an issue/pull_request event)')
+    return n
+
+
+def run_claim_status(env, out, *, valun_client=None):
+    server = _server(env)
+    event = read_event(env)
+    repo = _claim_repo(env, event)
+    issue = _claim_issue_number(env, event)
+    claimant = (env.get('INPUT_CLAIMANT') or '').strip() or None
+    github_author = (env.get('INPUT_GITHUB_AUTHOR') or '').strip() or None
+    gh_token = (env.get('INPUT_GITHUB_TOKEN') or env.get('GITHUB_TOKEN') or '').strip() or None
+    secret_values = [v for v in (gh_token,) if v]
+    c = valun_client or vc.Client(vc.MemoryStore(), server)
+    try:
+        res = c.claim_status(repo, issue, claimant=claimant, github_author=github_author, gh_token=gh_token)
+    except vc.ValunError as e:
+        raise ActionError(e.code, str(e), 2 if e.code == 'bad_arguments' else 1) from None
+    stage = _single_line(res.get('stage') or '')
+    bill = res.get('bill') if isinstance(res.get('bill'), dict) else {}
+    payout = res.get('payout_deal') if isinstance(res.get('payout_deal'), dict) else {}
+    award = bill.get('award') if isinstance(bill.get('award'), dict) else {}
+    claim = res.get('claim') if isinstance(res.get('claim'), dict) else {}
+    bill_id = _single_line(bill.get('bill_id') or bill.get('id') or '')
+    deal_id = _single_line(payout.get('deal_id') or award.get('deal_id') or '')
+    next_cmd = _single_line(res.get('next_command') or '')
+    verdict = _single_line(claim.get('code') or stage or '')
+    summary_json = redact(json.dumps(res, sort_keys=True, ensure_ascii=True), secret_values)
+    write_outputs(env.get('GITHUB_OUTPUT'), {
+        'ok': 'true',
+        'mode': 'claim-status',
+        'stage': stage,
+        'bill-id': bill_id,
+        'deal-id': deal_id,
+        'next-command': next_cmd,
+        'verdict': verdict,
+        'summary-json': summary_json,
+    })
+    lines = [
+        '## Valun Action: claim-status',
+        '',
+        f'- **Target:** `{repo}#{issue}`',
+        f'- **Stage:** `{stage or "-"}`',
+        f'- **Bill:** `{bill_id or "-"}`',
+        f'- **Deal:** `{deal_id or "-"}`',
+        f'- **Next command:** `{next_cmd or "-"}`',
+        '',
+        'On valun-testnet-1, Credits carry no real-money value.',
+    ]
+    append_summary(env.get('GITHUB_STEP_SUMMARY'), '\n'.join(lines) + '\n', secret_values)
+    print(f'valun claim-status {repo}#{issue}: stage={stage}', file=out)
+    return 0
+
+
 # ---------- entry point ----------
 def main(env=None, out=None, **deps):
     env = os.environ if env is None else env
@@ -940,6 +1024,8 @@ def main(env=None, out=None, **deps):
             return run_audit_pr(env, out, **{k: v for k, v in deps.items() if k in ('gh_client',)})
         if mode == 'verify-bundles':
             return run_verify_bundles(env, out)
+        if mode == 'claim-status':
+            return run_claim_status(env, out, **{k: v for k, v in deps.items() if k in ('valun_client',)})
         return run_payout_watch(env, out, **{k: v for k, v in deps.items() if k in ('gh_client', 'client_factory')})
     except ActionError as e:
         shown_mode = mode if mode in MODES else 'unknown'
