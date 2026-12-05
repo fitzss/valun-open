@@ -130,6 +130,7 @@ KINDS = {
     'verify_bill': lambda a: vpr.verify_bill(a['bill'], a.get('signature'), a.get('expected_network')),
     'claim_marker': lambda a: vgh.parse_claim_marker(a['text']),
     'bond_marker': lambda a: vgh.parse_bond_marker(a['text']),
+    'bounty_comment': lambda a: vgh.parse_bounty_comment(a['text']),
     'bounty_markdown': lambda a: {'markdown': vgh.render_bounty_bill_markdown(a['view'], a.get('url'))},
     'award_markdown': lambda a: {'markdown': vgh.render_award_receipt_markdown(a['view'], a.get('url'))},
     'gate_markdown': lambda a: {'markdown': vgh.render_pr_gate_markdown(a['report'])},

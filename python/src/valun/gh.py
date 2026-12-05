@@ -101,6 +101,82 @@ _scan, _parse = vpr._scan, vpr._parse
 parse_claim_marker = vpr.parse_claim_marker
 parse_bond_marker = vpr.parse_bond_marker
 
+# ---------- parse_bounty_comment (Drop 2 #3) ----------
+_BILL_ID_RE = re.compile(r'vb_[0-9a-f]{16}')
+_DEAL_ID_RE = re.compile(r'vd_[0-9a-f]{16}')
+_COUNTER_ID_RE = re.compile(r'vctr_[0-9a-f]{16}')
+_REPO_ISSUE_RE = re.compile(r'`([A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100})#([1-9][0-9]{0,7})`')
+
+
+def parse_bounty_comment(text):
+    """Parse a Valun bot/maintainer markdown comment and extract its structured fields.
+
+    Scans at most COMMENT_MAX (65,536) characters; anything non-string or longer
+    refuses cleanly rather than truncating silently. Returns a deterministic dict
+    with identical keys across Python and JavaScript:
+
+      ok: bool
+      code: None | 'not_text' | 'too_long' | 'not_valun_comment' | 'malformed' | 'ambiguous'
+      kind: 'bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | None
+      bill_id: validated vb_<16 lowercase hex> or None
+      deal_id: validated vd_<16 lowercase hex> or None
+      counter_id: validated vctr_<16 lowercase hex> or None
+      repo: validated owner/name or None
+      issue: positive int 1..10_000_000 or None
+    """
+    result = {'ok': False, 'code': None, 'kind': None, 'bill_id': None, 'deal_id': None,
+              'counter_id': None, 'repo': None, 'issue': None}
+    if not isinstance(text, str):
+        result['code'] = 'not_text'
+        return result
+    if len(text) > COMMENT_MAX:
+        result['code'] = 'too_long'
+        return result
+    kind = None
+    if text.startswith('## Bounty bill for ') and ': not awarded yet' in text:
+        kind = 'award_receipt'
+    elif text.startswith('## Bounty bill for '):
+        kind = 'bounty_bill'
+    elif text.startswith('## Bounty awarded to '):
+        kind = 'award_receipt'
+    elif text.startswith('## Valun bounty payout for '):
+        kind = 'claim_payout'
+    elif text.startswith('## Valun PR gate: '):
+        kind = 'pr_gate'
+    if kind is None:
+        result['code'] = 'not_valun_comment'
+        return result
+    result['kind'] = kind
+    bill_ids = set(_BILL_ID_RE.findall(text))
+    if len(bill_ids) > 1:
+        result['code'] = 'ambiguous'
+        return result
+    if bill_ids:
+        result['bill_id'] = bill_ids.pop()
+    deal_ids = set(_DEAL_ID_RE.findall(text))
+    if len(deal_ids) > 1:
+        result['code'] = 'ambiguous'
+        return result
+    if deal_ids:
+        result['deal_id'] = deal_ids.pop()
+    counter_ids = set(_COUNTER_ID_RE.findall(text))
+    if len(counter_ids) > 1:
+        result['code'] = 'ambiguous'
+        return result
+    if counter_ids:
+        result['counter_id'] = counter_ids.pop()
+    m = _REPO_ISSUE_RE.search(text)
+    if m:
+        result['repo'] = m.group(1)
+        result['issue'] = int(m.group(2))
+    if result['issue'] is not None and (result['issue'] < 1 or result['issue'] > 10_000_000):
+        result['code'] = 'malformed'
+        return result
+    result['ok'] = True
+    result['code'] = None
+    return result
+
+
 
 # ---------- Markdown ----------
 def _unsafe_char(ch):

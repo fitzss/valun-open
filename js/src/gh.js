@@ -20,7 +20,7 @@
 
 import {ValunError} from './errors.js';
 import {
-  BILL_ID_RE, DEAL_ID_RE, GUARANTEE_ID_RE, HANDLE_RE, HONESTY_FOOTNOTE, MERGE_SHA_RE, PARTICIPANT_ID_RE, PRESENTMENT_ID_RE,
+  BILL_ID_RE, COUNTER_ID_RE, DEAL_ID_RE, GUARANTEE_ID_RE, HANDLE_RE, HONESTY_FOOTNOTE, MERGE_SHA_RE, PARTICIPANT_ID_RE, PRESENTMENT_ID_RE,
   billBodyOf, formatCredits, isoMs, parseCredits, prUrlOk, repoOk, unsafeChar, verifyBill,
 } from './presentment.js';
 import {NETWORKS, TESTNET} from './protocol.js';
@@ -345,6 +345,41 @@ export function parseBondMarker(text) {
   const [code, pair, line, truncated] = parse(text, BOND_KEYS, (kind, v) => (kind === 'deal' ? DEAL_ID_RE : PRESENTMENT_ID_RE).test(v));
   return {ok: code === null, code, kind: pair ? pair[0] : null, id: pair ? pair[1] : null, line, truncated};
 }
+
+/** Parse a Valun bot/maintainer markdown comment and extract its structured fields (the Python parse_bounty_comment). */
+const _REPO_ISSUE_RE = /`([A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100})#([1-9][0-9]{0,7})`/;
+const _SCAN_BILL_ID = /vb_[0-9a-f]{16}/g;
+const _SCAN_DEAL_ID = /vd_[0-9a-f]{16}/g;
+const _SCAN_COUNTER_ID = /vctr_[0-9a-f]{16}/g;
+export function parseBountyComment(text) {
+  const result = {ok: false, code: null, kind: null, bill_id: null, deal_id: null, counter_id: null, repo: null, issue: null};
+  if (typeof text !== 'string') { result.code = 'not_text'; return result; }
+  if (text.length > COMMENT_MAX) { result.code = 'too_long'; return result; }
+  let kind = null;
+  if (text.startsWith('## Bounty bill for ') && text.includes(': not awarded yet')) kind = 'award_receipt';
+  else if (text.startsWith('## Bounty bill for ')) kind = 'bounty_bill';
+  else if (text.startsWith('## Bounty awarded to ')) kind = 'award_receipt';
+  else if (text.startsWith('## Valun bounty payout for ')) kind = 'claim_payout';
+  else if (text.startsWith('## Valun PR gate: ')) kind = 'pr_gate';
+  if (kind === null) { result.code = 'not_valun_comment'; return result; }
+  result.kind = kind;
+  const billIds = new Set(text.match(_SCAN_BILL_ID) || []);
+  if (billIds.size > 1) { result.code = 'ambiguous'; return result; }
+  if (billIds.size === 1) result.bill_id = billIds.values().next().value;
+  const dealIds = new Set(text.match(_SCAN_DEAL_ID) || []);
+  if (dealIds.size > 1) { result.code = 'ambiguous'; return result; }
+  if (dealIds.size === 1) result.deal_id = dealIds.values().next().value;
+  const counterIds = new Set(text.match(_SCAN_COUNTER_ID) || []);
+  if (counterIds.size > 1) { result.code = 'ambiguous'; return result; }
+  if (counterIds.size === 1) result.counter_id = counterIds.values().next().value;
+  const m = _REPO_ISSUE_RE.exec(text);
+  if (m) { result.repo = m[1]; result.issue = parseInt(m[2], 10); }
+  if (result.issue !== null && (result.issue < 1 || result.issue > 10_000_000)) { result.code = 'malformed'; return result; }
+  result.ok = true;
+  result.code = null;
+  return result;
+}
+
 
 // ---------- Markdown ----------
 
@@ -1188,6 +1223,7 @@ export async function inspectClaimStatus(client, ghClient, repo, issue, {claiman
 
 export const parse_claim_marker = parseClaimMarker;
 export const parse_bond_marker = parseBondMarker;
+export const parse_bounty_comment = parseBountyComment;
 export const render_bounty_bill_markdown = renderBountyBillMarkdown;
 export const render_award_receipt_markdown = renderAwardReceiptMarkdown;
 export const render_pr_gate_markdown = renderPrGateMarkdown;

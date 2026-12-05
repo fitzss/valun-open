@@ -107,6 +107,7 @@ const KINDS = {
   verify_bill: a => pr.verifyBill(a.bill, a.signature ?? null, a.expected_network ?? null),
   claim_marker: a => gh.parseClaimMarker(a.text),
   bond_marker: a => gh.parseBondMarker(a.text),
+  bounty_comment: a => gh.parseBountyComment(a.text),
   bounty_markdown: a => ({markdown: gh.renderBountyBillMarkdown(a.view, a.url ?? null)}),
   award_markdown: a => ({markdown: gh.renderAwardReceiptMarkdown(a.view, a.url ?? null)}),
   gate_markdown: a => ({markdown: gh.renderPrGateMarkdown(a.report)}),
