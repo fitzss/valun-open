@@ -3536,6 +3536,23 @@ export interface VerifiedAuthorClaim {ok: boolean; code: 'not_found' | 'malforme
   source: 'body' | 'comment' | null;
   source_url: string | null; comment_url: string | null; edited: boolean; items_read: number; truncated: boolean}
 /** What findVerifiedAuthorClaim reads GitHub through (GitHubClient, or a test double). */
+/**
+ * Wave 42 (parseBountyComment): one rendered Valun bot/maintainer comment read back as plain text - which of the four
+ * kinds it is, the bill, deal and counter ids it names, and the repository and issue it is about. The Python
+ * gh.parse_bounty_comment answers key for key; spec/vectors/bounty-comments.json pins both.
+ */
+export interface BountyComment {
+  ok: boolean;
+  code: 'not_text' | 'too_long' | 'not_valun_comment' | 'malformed' | 'ambiguous' | null;
+  kind: 'bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | null;
+  bill_id: string | null;
+  deal_id: string | null;
+  counter_id: string | null;
+  repo: string | null;
+  issue: number | null;
+}
+export function parseBountyComment(text: string): BountyComment;
+export function parse_bounty_comment(text: string): BountyComment;
 export interface GitHubIssueReader {
   getIssue(repo: string, number: number): Promise<unknown> | unknown;
   listIssueComments(repo: string, number: number, page: number, perPage: number): Promise<unknown> | unknown;
@@ -3579,6 +3596,8 @@ export interface HuntOpenBountiesResult {
   quickstart: {join_npx: string; join_uvx: string; claim_trailer: 'Valun-Claim: YOUR-HANDLE'};
 }
 export namespace gh {
+  function parseBountyComment(text: string): BountyComment;
+  function parse_bounty_comment(text: string): BountyComment;
   const MARKER_SCAN_MAX: 65536;
   const CLIENT_PIN: string;
   const GITHUB_API: 'https://api.github.com';

@@ -155,7 +155,7 @@ export {
   verifyBillAward,
 } from './presentment.js';
 export * as gh from './gh.js';
-export {parseClaimMarker, parseBondMarker, evaluatePrGate, GitHubClient, GitHubError, findVerifiedAuthorClaim, renderClaimPayoutMarkdown} from './gh.js';
+export {parseClaimMarker, parseBondMarker, evaluatePrGate, GitHubClient, GitHubError, findVerifiedAuthorClaim, renderClaimPayoutMarkdown, parseBountyComment} from './gh.js';
 // Wave 38 (valun 0.8.26): the two files valun gh init writes, and the contributor's claim inspector (Client.claimStatus)
 export {
   GH_INIT_PROTOCOL, GH_INIT_WORKFLOW_PATH, GH_INIT_README_PATH, buildRepoInitFiles, CLAIM_STATUS_PROTOCOL, CLAIM_STATUS_STAGES,

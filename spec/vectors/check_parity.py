@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import parity_runner  # noqa: E402
+import check_bounty_comments  # noqa: E402
 
 
 def js_answers(node, paths):
@@ -51,7 +52,14 @@ def main(argv=None):
     for where, what, x, y in bad:
         print(f'DISAGREE {where}: {what}\n  {json.dumps(x, ensure_ascii=True)[:1500]}\n  {json.dumps(y, ensure_ascii=True)[:1500]}')
     print(f'{n} cases, {len(bad)} disagreements')
-    return 1 if bad else 0
+    # Wave 42: the four rendered comment kinds, read back by parse_bounty_comment in both clients (its own vectors and
+    # its own runner, gated here so this is the one command that covers it).
+    comment_bad, comment_n = check_bounty_comments.disagreements(a.node)
+    for name, what, got, want in comment_bad:
+        print(f'DISAGREE bounty-comments {name}: {what}\n  {json.dumps(got, ensure_ascii=True)[:1500]}'
+              f'\n  {json.dumps(want, ensure_ascii=True)[:1500]}')
+    print(f'{comment_n} bounty-comment cases, {len(comment_bad)} disagreements')
+    return 1 if bad or comment_bad else 0
 
 
 if __name__ == '__main__':
