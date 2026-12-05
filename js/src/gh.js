@@ -1196,3 +1196,91 @@ export const find_verified_author_claim = findVerifiedAuthorClaim;
 export const render_claim_payout_markdown = renderClaimPayoutMarkdown;
 export const build_repo_init_files = buildRepoInitFiles;
 export const inspect_claim_status = inspectClaimStatus;
+// Wave 42: reading back the four comment kinds this module renders (parseBountyComment). Pure and offline; the Python
+// gh.parse_bounty_comment is the same, and spec/vectors/bounty-comments.json pins both byte for byte.
+//
+//   ok (boolean) · code (null | 'not_text' | 'too_long' | 'not_valun_comment' | 'malformed' | 'ambiguous')
+//   kind ('bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | null)
+//   bill_id / deal_id / counter_id (vb_/vd_/vctr_ + 16 lowercase hex) · repo ('owner/name') · issue (1..10_000_000)
+
+const COMMENT_HEADERS = Object.freeze([
+  ['## Bounty bill for ', 'bounty_bill'],
+  ['## Bounty awarded to ', 'award_receipt'],
+  ['## Valun bounty payout for ', 'claim_payout'],
+  ['## Valun PR gate: ', 'pr_gate'],
+]);
+const NOT_AWARDED = ': not awarded yet';
+const COMMENT_ID_RE = /(?:^|[^0-9a-z_])(vb_|vd_|vctr_)([0-9A-Za-z_]{1,64})(?![0-9A-Za-z_])/g;
+const COMMENT_EXACT_ID_RE = /^[0-9a-f]{16}$/;
+const COMMENT_REPO_RE = /(?<![0-9A-Za-z_.-])([0-9A-Za-z](?:[0-9A-Za-z-]{0,38}))\/([0-9A-Za-z._-]{1,100})#([0-9]{1,8})(?![0-9])/;
+const COMMENT_ISSUE_MAX = 10_000_000;
+
+function commentKind(lines) {
+  for (const line of lines) {
+    for (const [head, kind] of COMMENT_HEADERS) {
+      if (line.startsWith(head)) return kind === 'bounty_bill' && line.includes(NOT_AWARDED) ? 'award_receipt' : kind;
+    }
+  }
+  return null;
+}
+
+function commentIds(text) {
+  const values = new Map();
+  const first = new Map();
+  const malformed = new Set();
+  for (const m of text.matchAll(COMMENT_ID_RE)) {
+    const prefix = m[1];
+    const value = m[2];
+    if (COMMENT_EXACT_ID_RE.test(value)) {
+      if (!values.has(prefix)) values.set(prefix, new Set());
+      values.get(prefix).add(value);
+      if (!first.has(prefix)) first.set(prefix, value);
+    } else {
+      malformed.add(prefix);
+    }
+  }
+  const seen = new Map();
+  for (const prefix of new Set([...values.keys(), ...malformed])) {
+    const found = values.get(prefix) ?? new Set();
+    // A commerce comment legitimately names several deals (the one that funds it and the one that pays): the first
+    // deal or counter id is reported. Two different bill ids are a conflict - a comment is about one bill.
+    seen.set(prefix, {
+      value: prefix === 'vb_' ? (found.size === 1 ? [...found][0] : null) : (first.get(prefix) ?? null),
+      malformed: malformed.has(prefix),
+      ambiguous: prefix === 'vb_' && found.size > 1,
+    });
+  }
+  return seen;
+}
+
+export function parseBountyComment(text) {
+  const answer = { ok: false, code: null, kind: null, bill_id: null, deal_id: null, counter_id: null, repo: null, issue: null };
+  if (typeof text !== 'string') { answer.code = 'not_text'; return answer; }
+  if ([...text].length > COMMENT_MAX) { answer.code = 'too_long'; return answer; }
+  const kind = commentKind(text.split('\n'));
+  if (kind === null) { answer.code = 'not_valun_comment'; return answer; }
+  answer.kind = kind;
+  const ids = commentIds(text);
+  for (const [prefix, key] of [['vb_', 'bill_id'], ['vd_', 'deal_id'], ['vctr_', 'counter_id']]) {
+    const found = ids.get(prefix);
+    if (found?.ambiguous) { answer.code = 'ambiguous'; return answer; }
+    if (found?.malformed) { answer.code = 'malformed'; return answer; }
+    answer[key] = found?.value == null ? null : `${prefix}${found.value}`;
+  }
+  if ((kind === 'bounty_bill' || kind === 'award_receipt') && answer.bill_id === null) {
+    answer.code = 'malformed';
+    return answer;
+  }
+  const m = COMMENT_REPO_RE.exec(text);
+  if (m !== null) {
+    const issue = Number(m[3]);
+    if (Number.isSafeInteger(issue) && issue >= 1 && issue <= COMMENT_ISSUE_MAX) {
+      answer.repo = `${m[1]}/${m[2]}`;
+      answer.issue = issue;
+    }
+  }
+  answer.ok = true;
+  return answer;
+}
+
+export const parse_bounty_comment = parseBountyComment;

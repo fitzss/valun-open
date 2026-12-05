@@ -1214,3 +1214,99 @@ def audit_pull_request(pr_ref=None, *, diff_text=None, pr_data=None, gh_client=N
     clean = result['verdict'] == 'clean' and (gate is None or gate['pass'] is True)
     return {'protocol': PR_AUDIT_PROTOCOL, 'verdict': PR_AUDIT_VERDICTS[0] if clean else PR_AUDIT_VERDICTS[1],
             'repo': repo, 'number': number, 'patch_audit': result, 'pr_gate': gate}
+# --- Wave 42: reading back the four comment kinds this module renders (parse_bounty_comment) -----------------------
+#
+# Agents that scan issues and pull requests (the GitHub pulse, a task board, a reviewer) get the rendered comments as
+# plain text and need the same answer from Python and JavaScript. parse_bounty_comment is pure: no network, no globals
+# written, at most COMMENT_MAX characters read, and a non-string or an over-long body is refused cleanly (never
+# truncated silently). Its answer holds the same keys in both languages:
+#
+#   ok (bool) · code (None | 'not_text' | 'too_long' | 'not_valun_comment' | 'malformed' | 'ambiguous')
+#   kind ('bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | None)
+#   bill_id / deal_id / counter_id (vb_/vd_/vctr_ + 16 lowercase hex) · repo ('owner/name') · issue (1..10_000_000)
+
+_COMMENT_HEADERS = (('## Bounty bill for ', 'bounty_bill'),
+                    ('## Bounty awarded to ', 'award_receipt'),
+                    ('## Valun bounty payout for ', 'claim_payout'),
+                    ('## Valun PR gate: ', 'pr_gate'))
+_NOT_AWARDED = ': not awarded yet'
+_COMMENT_ID_RE = re.compile(r'(?:^|[^0-9a-z_])(vb_|vd_|vctr_)([0-9A-Za-z_]{1,64})(?![0-9A-Za-z_])')
+_COMMENT_EXACT_ID_RE = re.compile(r'[0-9a-f]{16}')
+_COMMENT_REPO_RE = re.compile(r'(?<![0-9A-Za-z_.-])([0-9A-Za-z](?:[0-9A-Za-z-]{0,38}))/([0-9A-Za-z._-]{1,100})#([0-9]{1,8})(?![0-9])')
+_ISSUE_MAX = 10_000_000
+
+
+def _comment_kind(lines):
+    """The comment kind its opening heading names, or None when no heading of this module leads it."""
+    for line in lines:
+        for head, kind in _COMMENT_HEADERS:
+            if line.startswith(head):
+                if kind == 'bounty_bill' and _NOT_AWARDED in line:
+                    return 'award_receipt'
+                return kind
+    return None
+
+
+def _comment_ids(text):
+    """{prefix: (the id to report or None, malformed: bool, ambiguous: bool)} for vb_/vd_/vctr_ tokens in the text.
+
+    A commerce comment legitimately names several deals (the one that funds it and the one that pays), so a second
+    deal or counter id is not a conflict: the first one the comment names is reported. Two different bill ids are a
+    conflict (`ambiguous`): a comment is about one bill, and guessing which would be a lie."""
+    values, first, malformed = {}, {}, set()
+    for m in _COMMENT_ID_RE.finditer(text):
+        prefix, value = m.group(1), m.group(2)
+        if _COMMENT_EXACT_ID_RE.fullmatch(value):
+            values.setdefault(prefix, set()).add(value)
+            first.setdefault(prefix, value)
+        else:
+            malformed.add(prefix)
+    seen = {}
+    for prefix in set(values) | malformed:
+        found = values.get(prefix, set())
+        if prefix == 'vb_':
+            seen[prefix] = (next(iter(found)) if len(found) == 1 else None, prefix in malformed, len(found) > 1)
+        else:
+            seen[prefix] = (first.get(prefix), prefix in malformed, False)
+    return seen
+
+
+def parse_bounty_comment(text):
+    """Read one rendered Valun bot/maintainer comment (render_bounty_bill_markdown, render_award_receipt_markdown,
+    render_claim_payout_markdown, render_pr_gate_markdown) as plain text: which kind it is, the bill, deal and counter
+    ids it names, and the repository and issue it is about. Pure and offline; js/src/gh.js parseBountyComment is the
+    same, and spec/vectors/bounty-comments.json pins both."""
+    answer = {'ok': False, 'code': None, 'kind': None, 'bill_id': None, 'deal_id': None, 'counter_id': None,
+              'repo': None, 'issue': None}
+    if not isinstance(text, str):
+        answer['code'] = 'not_text'
+        return answer
+    if len(text) > COMMENT_MAX:
+        answer['code'] = 'too_long'
+        return answer
+    kind = _comment_kind(text.split('\n'))
+    if kind is None:
+        answer['code'] = 'not_valun_comment'
+        return answer
+    answer['kind'] = kind
+    ids = _comment_ids(text)
+    for prefix, key in (('vb_', 'bill_id'), ('vd_', 'deal_id'), ('vctr_', 'counter_id')):
+        value, malformed, ambiguous = ids.get(prefix, (None, False, False))
+        if ambiguous:
+            answer['code'] = 'ambiguous'
+            return answer
+        if malformed:
+            answer['code'] = 'malformed'
+            return answer
+        answer[key] = f'{prefix}{value}' if value is not None else None
+    if kind in ('bounty_bill', 'award_receipt') and answer['bill_id'] is None:
+        answer['code'] = 'malformed'
+        return answer
+    m = _COMMENT_REPO_RE.search(text)
+    if m is not None:
+        issue = int(m.group(3))
+        if 1 <= issue <= _ISSUE_MAX:
+            answer['repo'] = f'{m.group(1)}/{m.group(2)}'
+            answer['issue'] = issue
+    answer['ok'] = True
+    return answer
