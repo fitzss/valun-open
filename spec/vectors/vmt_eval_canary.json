@@ -1,0 +1,14 @@
+{
+  "task_id": "vmt_eval_canary_harness",
+  "vectors": [
+    {
+      "id": "zip321-basic",
+      "uri": "zcash:zs1z7re564u5y043rh74536d6k32434343434343434343434343434343434343434?amount=0.001&message=ValunCanary",
+      "expected": {
+        "address": "zs1z7re564u5y043rh74536d6k32434343434343434343434343434343434343434",
+        "amount": "0.001",
+        "memo": "ValunCanary"
+      }
+    }
+  ]
+}
