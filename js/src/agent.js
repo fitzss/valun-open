@@ -38,6 +38,7 @@ import * as nv from './novation.js';
 import {MODES as PERMISSION_MODES, permissionsMatrix, permissionsSummary} from './permissions.js';
 import * as pe from './private_envelope.js';
 import * as gh from './gh.js';
+import * as harness from './harness.js';
 import * as pr from './presentment.js';
 import {
   GUARANTEE_PROTOCOL_V3, NETWORK, NETWORKS, PILOT_RETIRED_ON, UNIT, amountText, profileNetwork, retiredPilot, sha256Hex, suretyFeeAmount, termsHash,
@@ -3031,6 +3032,7 @@ export class ValunAgent {
       valun_bill_list: a => this.billList(a), valun_bill_show: a => this.billShow(a),
       valun_verify_bundle: a => this.verifyBundle(a),
       valun_gh_claim_status: a => this.ghClaimStatus(a),
+      valun_audit_patch: a => this.auditPatch(a),
       valun_counter_publish: a => this.counterPublish(a), valun_counter_withdraw: a => this.counterWithdraw(a),
       valun_present_note: a => this.presentNote(a), valun_protest_presentment: a => this.protestPresentment(a),
     });
@@ -3445,6 +3447,18 @@ export class ValunAgent {
       {mandateRecordPubkey: get(a, 'mandate_record_pubkey') ?? null})};
     out.what_this_means = VERIFY_BUNDLE_READ_WORDS;
     return out;
+  }
+
+  /** Audit patch text in memory: the harness neither executes code nor needs this agent's client. */
+  async auditPatch(a) {
+    const job = {protocol: harness.HARNESS_JOB_PROTOCOL, job_type: harness.JOB_PATCH_AUDIT, patch: a.patch};
+    for (const k of ['forbid_paths', 'require_tests']) if (Object.hasOwn(a, k)) job[k] = a[k];
+    try {
+      return harness.runPatchAudit(job);
+    } catch (e) {
+      if (!(e instanceof harness.HarnessValidationError)) throw e;
+      throw new ValunError(e.code, e.message, undefined, e.field === null ? {} : {field: e.field});
+    }
   }
 
   /**

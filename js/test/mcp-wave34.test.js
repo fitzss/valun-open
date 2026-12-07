@@ -37,7 +37,7 @@ const ME_HANDLE = 'me-agent', ISS_HANDLE = 'reviewer-a';
 const ORIGIN = 'vd_' + '12'.repeat(8);
 const SIGNING = ['valun_counter_publish', 'valun_counter_withdraw', 'valun_present_note', 'valun_protest_presentment'];
 const READS = ['valun_counter_show', 'valun_counter_list', 'valun_counter_status', 'valun_presentments_list', 'valun_bill_list',
-  'valun_bill_show', 'valun_verify_bundle', 'valun_gh_claim_status'];   // valun_counter_list: Wave 35; valun_counter_status: Wave 36; valun_verify_bundle: Wave 37; valun_gh_claim_status: Wave 38
+  'valun_bill_show', 'valun_verify_bundle', 'valun_gh_claim_status', 'valun_audit_patch'];
 const SERVICES = [{service: 'repro-check', title: 'Repro check', deliverable: 'a pass/fail report', price: 5_000_000},
   {service: 'code-review', title: 'Code review', deliverable: 'a review report', price: 2_750_000}];
 const MODES = ['none', 'console', 'ask', 'client-prompt'];
@@ -226,7 +226,7 @@ function toolsIn(agent, mode, {answers = [], asked = [], command = 'valun --prof
 }
 
 // ---------- the listing ----------
-test('schemas.ALL stays 17; the 12 follow the credit tools, exactly the Python schemas (full and compact)', () => {
+test('schemas.ALL stays 17; the 13 follow the credit tools, exactly the Python schemas (full and compact)', () => {
   assert.equal(schemas.ALL.length, 17);
   assert.equal(TOOL_NAMES.length, 17);
   assert.deepEqual([...schemas.PRESENTMENT_TOOL_NAMES], [...READS, ...SIGNING]);
@@ -244,12 +244,12 @@ test('schemas.ALL stays 17; the 12 follow the credit tools, exactly the Python s
     for (const network of [TESTNET, schemas.PILOT, null]) {
       const names = schemas.allToolSchemas(network, compact).map(t => t.name);
       assert.deepEqual(names, [...schemas.forNetwork(network, compact).map(t => t.name), ...READS, ...SIGNING]);
-      assert.equal(names.length, 29);                  // 17 + 12 (valun_counter_list: Wave 35; valun_counter_status: Wave 36; valun_verify_bundle: Wave 37; valun_gh_claim_status: Wave 38)
+      assert.equal(names.length, 30);                  // 17 credit tools + 13 extended tools
     }
   }
 });
 
-test('valunTools() lists 29 tools in every mode; client-prompt alone marks what signs with requiresUserInteraction', () => {
+test('valunTools() lists 30 tools in every mode; client-prompt alone marks what signs with requiresUserInteraction', () => {
   for (const mode of [...MODES, 'no-hook']) {
     for (const compact of [false, true]) {
       const {agent} = world();
@@ -260,9 +260,12 @@ test('valunTools() lists 29 tools in every mode; client-prompt alone marks what 
         assert.equal(t.description, def.description);
         assert.deepEqual(t.parameters, clone(def.parameters));
         const prompted = mode === 'client-prompt' && CLIENT_PROMPTED_TOOLS.includes(t.name);
-        assert.deepEqual(Object.keys(t), prompted ? ['name', 'description', 'parameters', '_meta', 'execute']
-          : ['name', 'description', 'parameters', 'execute'], `${mode} ${t.name}`);
+        assert.deepEqual(Object.keys(t), ['name', 'description', 'parameters',
+          ...(t.name === 'valun_audit_patch' ? ['annotations'] : []), ...(prompted ? ['_meta'] : []), 'execute'], `${mode} ${t.name}`);
         if (prompted) assert.deepEqual(t._meta, {'anthropic/requiresUserInteraction': true});
+        if (t.name === 'valun_audit_patch') {
+          assert.deepEqual(t.annotations, {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false});
+        }
       }
       if (mode === 'client-prompt') {
         for (const name of SIGNING) assert.ok(CLIENT_PROMPTED_TOOLS.includes(name), name);
@@ -365,9 +368,11 @@ test('the reads never ask and run in every mode; nothing is posted', async () =>
     const tools = toolsIn(agent, mode, {asked});
     for (const name of READS.filter(n => n !== 'valun_gh_claim_status')) {   // it reads GitHub too: wave38-gh-init-claim-status.test.js
       const r = await tools[name].execute(name === 'valun_bill_show' ? {bill_id: fake.bill.bill_id}
-        : name === 'valun_verify_bundle' ? {bundle: '{"protocol": "x/1"}'} : {});
+        : name === 'valun_verify_bundle' ? {bundle: '{"protocol": "x/1"}'}
+          : name === 'valun_audit_patch' ? {patch: '--- a/value.py\n+++ b/value.py\n@@ -1 +1 @@\n-a\n+b\n'} : {});
       assert.equal(r.error, undefined, `${mode} ${name}: ${JSON.stringify(r)}`);
-      assert.match(JSON.stringify(r), name === 'valun_verify_bundle' ? /unknown_bundle_protocol/ : /verified_offline/);
+      assert.match(JSON.stringify(r), name === 'valun_verify_bundle' ? /unknown_bundle_protocol/
+        : name === 'valun_audit_patch' ? /valun-harness-result\/1/ : /verified_offline/);
     }
     assert.equal((await tools.valun_counter_show.execute(JSON.stringify({who: ISS_HANDLE}))).verified_offline.ok, true, mode);
     assert.deepEqual(asked, [], `${mode}: never asked`);

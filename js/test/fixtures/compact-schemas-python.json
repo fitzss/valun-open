@@ -2,7 +2,7 @@
  "generated_by": "js/test/fixtures/generate_python_fixtures.py",
  "python_sources_sha256": {
   "_engine_common.py": "462bc75358122f422a381de2154992a27e83e57d1bc0d00a20bb23c8d031c60a",
-  "agent.py": "c2f19134e040ba2c52cca99338e74f38d5ae61f9bd8dca2376a3d8c3f661d67e",
+  "agent.py": "4a693e3f28b5e30109d38f42ae7fc3a8112058de6b6153a5874c9f8df9864fda",
   "agents_policy.py": "38f412b6c89a43e9f65179396b2071c6bb9955e50e054fbcd68731ffe3fea642",
   "avl.py": "a0756791fb46888f77d5982c7b619c5257adf423f31f148d352328620f35e53e",
   "basis.py": "48d28b24e0c37067a4ea1f5e9f5177eba4a1c72556f25d27f38cf7445f8beaed",
@@ -17,7 +17,7 @@
   "gh.py": "d243ae203bfd9b540f7d282a6e0b0da3e7cb569d764ffaf368baf8a4b712bda6",
   "gitbills_mcp.py": "6825dfb5d7164721872c1cfcff69bb39202039be3eebfc53c547fcc33dc7c6c7",
   "harness.py": "9916e48aed67075bf3f65e4e763765d6e6a72bff5881470e17b72f0ea6e14e33",
-  "mcp_server.py": "83e2df99bdbf17fedf17e2aa147029244bd09b42253e257568dc1cadb25d36aa",
+  "mcp_server.py": "3a7f0b2914a96655b5a9ae25d301ec37ae197b5c91df3a985d776c83a9c43fef",
   "measure.py": "ce7e72d3936d554a2d826370a29b74a1df6b702c6fd13b568c8abe787a9dcaba",
   "microtask.py": "8440c61b019d9a3c3c87c47b82661dfb05689c3dbcd7334b52b915f1b625c587",
   "novation.py": "cac1207df054bbe5f11879f63a79fc6569900189b00833779f6bf7c08ef0f52f",
@@ -31,7 +31,7 @@
   "quickstart.py": "667562f095799b603b67bd9f6b891c8e79a539bd18528bb5cc4eb814d0e92903",
   "records.py": "052f336962684fda0869fd7b889bb5ac7eac2ae5a1037596b4ee974fbef8940b",
   "sandbox.py": "b0b0c9a475f29c3f91eeacb991368ce4c7e405241c3f1c3b463f7c3c31f75f5a",
-  "schemas.py": "a6eecd2d999acaf8c226dc61a0eae99f968d68b11e81a9681f7d827bf76ca262",
+  "schemas.py": "4490708770d75c4998648c456e502fb8614f647e964f74d5f018b64b51d04f33",
   "security_scan.py": "dd20468fe7cb0b6b015aabce788516c410852c1000fd20fd9fcab5e62f78bddd",
   "skill_pin.py": "b00c0d94e3aaa2ab6fb0903403ff6977574d1de2d3b7cbcbd5eeb85d3556a7ef",
   "slop_gate.py": "86a9a49259070fd837df7c4d01abc5695cfad6a46db1b72be600817dfe2964f1",
@@ -2016,6 +2016,30 @@
     "required": [
      "repo",
      "issue"
+    ]
+   }
+  },
+  {
+   "name": "valun_audit_patch",
+   "description": "Audit a unified diff offline without executing code, joining or using the network.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "patch": {
+      "type": "string"
+     },
+     "forbid_paths": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "require_tests": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "patch"
     ]
    }
   },

@@ -1856,7 +1856,7 @@ export type ToolName =
 /** Wave 34 (0.8.22): the counter, presentment, protest and bill tools, listed after the credit tools (not in TOOL_NAMES). */
 export type PresentmentToolName =
   | 'valun_counter_show' | 'valun_counter_list' | 'valun_counter_status' | 'valun_presentments_list' | 'valun_bill_list'
-  | 'valun_bill_show' | 'valun_verify_bundle' | 'valun_counter_publish' | 'valun_counter_withdraw' | 'valun_present_note'
+  | 'valun_bill_show' | 'valun_verify_bundle' | 'valun_gh_claim_status' | 'valun_audit_patch' | 'valun_counter_publish' | 'valun_counter_withdraw' | 'valun_present_note'
   | 'valun_protest_presentment';
 
 /** One choice of a decision packet: whether it is open to you, and the exact tool call for it (args null: none fits). */
@@ -2000,7 +2000,7 @@ export type JsonSchema = {readonly [keyword: string]: JsonValue | JsonSchema | u
 
 /** What the model reads about a tool: its name, what it commits the agent to, and its arguments as a JSON Schema. */
 export interface ToolDefinition {
-  readonly name: ToolName;
+  readonly name: ToolName | PresentmentToolName;
   readonly description: string;
   readonly parameters: {readonly type: 'object'; readonly properties: {readonly [argument: string]: JsonSchema}; readonly required: readonly string[]};
 }
@@ -2060,6 +2060,8 @@ export namespace schemas {
   const VERIFY_BUNDLE: ToolDefinition;
   /** Wave 38: valun_gh_claim_status, read only. */
   const GH_CLAIM_STATUS: ToolDefinition;
+  /** Read only and offline: audit patch text with the deterministic harness, without executing code or joining. */
+  const AUDIT_PATCH: ToolDefinition;
   const COUNTER_PUBLISH: ToolDefinition;
   const COUNTER_WITHDRAW: ToolDefinition;
   const PRESENT_NOTE: ToolDefinition;
@@ -2826,6 +2828,8 @@ export class ValunAgent {
   billShow(args: ToolArgs): Promise<ToolResult>;
   /** Wave 37, read only and offline: valun_verify_bundle ({bundle, expected_network?, now_ms?, mandate_record_pubkey?}). */
   verifyBundle(args: ToolArgs): Promise<ToolResult>;
+  /** Read only and offline: valun_audit_patch ({patch, forbid_paths?, require_tests?}); raw harness result. */
+  auditPatch(args: {patch: string; forbid_paths?: readonly string[]; require_tests?: boolean}): Promise<HarnessResult>;
   /** Wave 38, read only: valun_gh_claim_status ({repo, issue, claimant?, github_author?}). */
   ghClaimStatus(args: ToolArgs): Promise<ToolResult>;
   /** Wave 34, signing: valun_counter_publish ({services, response_sla_hours?, max_concurrent_presentments?, ttl_days?}). */
@@ -2846,6 +2850,8 @@ export interface FrameworkTool {
   description: string;
   /** A fresh copy for each tool list: a framework may change it. */
   parameters: {type: 'object'; properties: {[argument: string]: JsonSchema}; required: string[]};
+  /** valun_audit_patch is deterministic and reads only its arguments. */
+  annotations?: {readOnlyHint: true; destructiveHint: false; idempotentHint: true; openWorldHint: false};
   /** Arguments as an object or a JSON string. Always resolves (a ToolError on failure). */
   execute(args?: ToolArgs | string | null): Promise<ToolResult>;
 }

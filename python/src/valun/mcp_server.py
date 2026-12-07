@@ -152,6 +152,7 @@ TITLES = {'valun_status': 'Valun: status and instructions', 'valun_directory': '
           'valun_bill_show': 'Valun: one bounty bill (verified)',
           'valun_verify_bundle': 'Valun: check a bundle or note receipt offline',
           'valun_gh_claim_status': 'Valun: where a GitHub bounty claim stands',
+          'valun_audit_patch': 'Valun: audit a unified diff offline',
           'valun_counter_publish': 'Valun: sign and publish your redemption counter',
           'valun_counter_withdraw': 'Valun: withdraw your redemption counter',
           'valun_present_note': "Valun: present an issuer's notes at its counter",
@@ -169,7 +170,7 @@ CLIENT_PROMPTED = COMMITS + LIMIT_TOOLS
 READ_ONLY_ALL = READ_ONLY_TOOLS + FORUM_READ_ONLY_TOOLS + PRESENTMENT_READ_ONLY_TOOLS
 PROMPTED_ALL = CLIENT_PROMPTED + FORUM_SIGNING_TOOLS + PRESENTMENT_SIGNING_TOOLS
 # Tools that read nothing from a network (openWorldHint false): valun_verify_bundle checks the file it is given, here
-OFFLINE_TOOLS = ('valun_verify_bundle',)
+OFFLINE_TOOLS = ('valun_verify_bundle', 'valun_audit_patch')
 # The read-only flagship and gate tools (flagship_mcp), answered in every toolset without the agent or its profile.
 FLAGSHIP_DISPATCHED = ('valun_pr_gate_evaluate', 'valun_endorse_verify', 'valun_bond_check', 'valun_tab_verify',
                        'valun_coop_match', 'gitbills_audit_pr', 'valun_houses_scorecard', 'valun_triage_repo',

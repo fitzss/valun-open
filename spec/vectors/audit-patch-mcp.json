@@ -1,0 +1,388 @@
+{
+  "description": "Offline valun_audit_patch MCP inputs and complete public results. Test ledger/keys/network are not involved.",
+  "tool": "valun_audit_patch",
+  "cases": [
+    {
+      "name": "clean-defaults",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n"
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "fbd0ac03c83120f3e09df15eed5a6d934457ca76d3f12ff375872cafff0089c6",
+        "patch_sha256": "fe4f219f7df24303126c7b18c0c835807635247bdbc0c6181e608433538ac7ba",
+        "verdict": "clean",
+        "patch_audit": {
+          "clean": true,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": false,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "clean-explicit-options",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "forbid_paths": [],
+        "require_tests": false
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "fbd0ac03c83120f3e09df15eed5a6d934457ca76d3f12ff375872cafff0089c6",
+        "patch_sha256": "fe4f219f7df24303126c7b18c0c835807635247bdbc0c6181e608433538ac7ba",
+        "verdict": "clean",
+        "patch_audit": {
+          "clean": true,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": false,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "clean-with-tests",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\ndiff --git a/tests/test_add.py b/tests/test_add.py\n--- a/tests/test_add.py\n+++ b/tests/test_add.py\n@@ -1 +1 @@\n-assert add() == 1\n+assert add() == 2\n",
+        "require_tests": true
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "ae8c80357afa66cbba628ab8095594d587d7ce608863ece287b9b22eab815c61",
+        "patch_sha256": "82457bbf7f0ad52a332834349e9bbef86e1eba09d2c390a344d3a5c11be5507a",
+        "verdict": "clean",
+        "patch_audit": {
+          "clean": true,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 2,
+          "paths": [
+            "src/add.py",
+            "tests/test_add.py"
+          ],
+          "lines_added": 2,
+          "lines_removed": 2,
+          "touches_tests": true,
+          "require_tests": true,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "flagged-without-tests",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "require_tests": true
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "540a70ee85ec3b989f59b98250a2db94b2ab4d8d589030ee9fe55e8f76706493",
+        "patch_sha256": "fe4f219f7df24303126c7b18c0c835807635247bdbc0c6181e608433538ac7ba",
+        "verdict": "flagged",
+        "patch_audit": {
+          "clean": false,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": true,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "flagged-forbidden-path",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "forbid_paths": [
+          "src/"
+        ]
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "5e4f12da8692bd2924ef08e194c4b1a15753a0e19f2820dc31097af218bc061e",
+        "patch_sha256": "fe4f219f7df24303126c7b18c0c835807635247bdbc0c6181e608433538ac7ba",
+        "verdict": "flagged",
+        "patch_audit": {
+          "clean": false,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [
+            "src/add.py"
+          ],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": false,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "flagged-hunk",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1,2 @@\n-return 1\n+return 2\n"
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "57e5902f11f81a5ea2b6463c46fca7a194f3c6317d33849e745674d8e3c1f681",
+        "patch_sha256": "c96894d4af0b2f441979b533306e0b23411b5b3b088ce8347ba0a673a80ef74f",
+        "verdict": "flagged",
+        "patch_audit": {
+          "clean": false,
+          "hunk_integrity_ok": false,
+          "problems": [
+            "hunk_count_mismatch at line 4"
+          ],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": false,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "ignored-unknown-fields",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "files": {
+          "src/add.py": "do not read"
+        },
+        "server": "https://must-not-be-contacted.invalid"
+      },
+      "expect": {
+        "protocol": "valun-harness-result/1",
+        "job_type": "patch-audit",
+        "job_sha256": "fbd0ac03c83120f3e09df15eed5a6d934457ca76d3f12ff375872cafff0089c6",
+        "patch_sha256": "fe4f219f7df24303126c7b18c0c835807635247bdbc0c6181e608433538ac7ba",
+        "verdict": "clean",
+        "patch_audit": {
+          "clean": true,
+          "hunk_integrity_ok": true,
+          "problems": [],
+          "unsafe_paths": [],
+          "sensitive_paths": [],
+          "secret_findings": [],
+          "files_changed": 1,
+          "paths": [
+            "src/add.py"
+          ],
+          "lines_added": 1,
+          "lines_removed": 1,
+          "touches_tests": false,
+          "require_tests": false,
+          "applies_cleanly": null,
+          "apply_problems": []
+        },
+        "limitations": [
+          "Nothing ran: the patch text was read in-process by a deterministic analyzer. A clean verdict means none of its checks fired, not that the patch is correct or safe to merge.",
+          "Secrets are looked for in added lines only, by a fixed list of token patterns (private keys, GitHub, AWS and sk- keys); a secret in any other form is not found."
+        ]
+      }
+    },
+    {
+      "name": "no-arguments",
+      "arguments": null,
+      "expect": {
+        "error": "bad_arguments",
+        "message": "missing patch (The unified diff to audit (UTF-8 text).); nothing was read"
+      }
+    },
+    {
+      "name": "not-object",
+      "arguments": [],
+      "expect": {
+        "error": "bad_arguments",
+        "message": "the arguments are not a JSON object; nothing was read"
+      }
+    },
+    {
+      "name": "missing-patch",
+      "arguments": {},
+      "expect": {
+        "error": "bad_arguments",
+        "message": "missing patch (The unified diff to audit (UTF-8 text).); nothing was read"
+      }
+    },
+    {
+      "name": "null-patch",
+      "arguments": {
+        "patch": null
+      },
+      "expect": {
+        "error": "bad_arguments",
+        "message": "missing patch (The unified diff to audit (UTF-8 text).); nothing was read"
+      }
+    },
+    {
+      "name": "wrong-patch-type",
+      "arguments": {
+        "patch": false
+      },
+      "expect": {
+        "error": "bad_arguments",
+        "message": "patch must be a string, not false; nothing was read"
+      }
+    },
+    {
+      "name": "empty-patch",
+      "arguments": {
+        "patch": ""
+      },
+      "expect": {
+        "error": "bad_patch",
+        "message": "the patch is empty"
+      }
+    },
+    {
+      "name": "lone-surrogate",
+      "arguments": {
+        "patch": "\ud800"
+      },
+      "expect": {
+        "error": "bad_patch",
+        "message": "the patch is not valid Unicode (a lone surrogate)"
+      }
+    },
+    {
+      "name": "wrong-forbid-type",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "forbid_paths": "src/"
+      },
+      "expect": {
+        "error": "bad_arguments",
+        "message": "forbid_paths must be a JSON array, not \"src/\"; nothing was read"
+      }
+    },
+    {
+      "name": "null-forbid",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "forbid_paths": null
+      },
+      "expect": {
+        "error": "bad_forbid_paths",
+        "message": "forbid_paths is a list of at most 50 paths of 1 to 256 printable ASCII characters, without a backslash"
+      }
+    },
+    {
+      "name": "wrong-forbid-member",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "forbid_paths": [
+          123
+        ]
+      },
+      "expect": {
+        "error": "bad_forbid_paths",
+        "message": "forbid_paths is a list of at most 50 paths of 1 to 256 printable ASCII characters, without a backslash"
+      }
+    },
+    {
+      "name": "wrong-test-type",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "require_tests": 1
+      },
+      "expect": {
+        "error": "bad_arguments",
+        "message": "require_tests must be true or false, not 1; nothing was read"
+      }
+    },
+    {
+      "name": "null-tests",
+      "arguments": {
+        "patch": "diff --git a/src/add.py b/src/add.py\n--- a/src/add.py\n+++ b/src/add.py\n@@ -1 +1 @@\n-return 1\n+return 2\n",
+        "require_tests": null
+      },
+      "expect": {
+        "error": "bad_require_tests",
+        "message": "require_tests is true or false"
+      }
+    }
+  ]
+}

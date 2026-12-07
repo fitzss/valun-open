@@ -1,4 +1,4 @@
-"""Offline differential fuzzing of the 29 shared MCP tools, with no scratch files.
+"""Offline differential fuzzing of the 30 shared MCP tools, with no scratch files.
 
 CI: python -B -m unittest discover -s python/tests -p test_fuzz_agent_schemas_250k.py
 Campaign: python -B python/tests/test_fuzz_agent_schemas_250k.py --cases 250000
@@ -378,7 +378,7 @@ def campaign(count=CI_CASES, batch_size=BATCH_SIZE):
     node = shutil.which('node')
     if node is None:
         raise RuntimeError('Node is required for the differential regression')
-    assert len(schemas.ALL) == 17 and len(NAMES) == len(set(NAMES)) == 29
+    assert len(schemas.ALL) == 17 and len(NAMES) == len(set(NAMES)) == 30
     iterator, spy = iter(cases(count)), DispatchAgent()
     coverage, accepted, splits, total, started = Counter(), Counter(), [], 0, time.monotonic()
     while total < count:

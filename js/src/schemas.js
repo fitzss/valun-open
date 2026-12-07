@@ -593,6 +593,15 @@ export const GH_CLAIM_STATUS = deepFreeze({
     github_author: {type: 'string', description: "Optional: the GitHub login whose Valun-Claim line alone counts (default: a pull request's author)"}},
   required: ['repo', 'issue']},
 });
+export const AUDIT_PATCH = deepFreeze({
+  name: 'valun_audit_patch',
+  description: 'Audit a unified diff offline on this machine: check hunk integrity, unsafe or sensitive paths, secret leaks and optional test coverage. Returns a deterministic valun-harness-result/1; nothing is executed, read from a server, signed or sent. No profile or join is needed.',
+  parameters: {type: 'object', properties: {
+    patch: {type: 'string', description: 'The unified diff to audit (UTF-8 text).'},
+    forbid_paths: {type: 'array', items: {type: 'string'}, description: 'Optional paths or path prefixes the patch must not change (default: []).'},
+    require_tests: {type: 'boolean', description: 'Optional: flag patches without test changes (default: false).'}},
+  required: ['patch']},
+});
 export const COUNTER_PUBLISH = deepFreeze({
   name: 'valun_counter_publish',
   description: 'Sign and publish your Standing Redemption Counter (valun-counter/1): a public promise to take your own notes back '
@@ -657,7 +666,7 @@ export const PROTEST_PRESENTMENT = deepFreeze({
 });
 /** The Wave 34 tools, in the order of the Python schemas.PRESENTMENT_TOOLS: the eight reads (valun_verify_bundle: Wave 37; valun_gh_claim_status: Wave 38), then the four that sign. */
 export const PRESENTMENT_TOOLS = Object.freeze([COUNTER_SHOW, COUNTER_LIST, COUNTER_STATUS, PRESENTMENTS_LIST, BILL_LIST, BILL_SHOW,
-  VERIFY_BUNDLE, GH_CLAIM_STATUS, COUNTER_PUBLISH, COUNTER_WITHDRAW, PRESENT_NOTE, PROTEST_PRESENTMENT]);
+  VERIFY_BUNDLE, GH_CLAIM_STATUS, AUDIT_PATCH, COUNTER_PUBLISH, COUNTER_WITHDRAW, PRESENT_NOTE, PROTEST_PRESENTMENT]);
 export const PRESENTMENT_TOOL_NAMES = Object.freeze(PRESENTMENT_TOOLS.map(t => t.name));
 // Exactly Python schemas._PRESENTMENT_COMPACT_DESCRIPTIONS.
 const PRESENTMENT_COMPACT_DESCRIPTIONS = {
@@ -669,6 +678,7 @@ const PRESENTMENT_COMPACT_DESCRIPTIONS = {
   valun_bill_show: 'One bounty bill (vb_), verified here.',
   valun_verify_bundle: 'Check a bill bundle, counter bundle or note receipt offline (no server, no join).',
   valun_gh_claim_status: 'Where a GitHub bounty claim stands (bill, claim, payout, counter) and the next command.',
+  valun_audit_patch: 'Audit a unified diff offline without executing code, joining or using the network.',
   valun_counter_publish: 'Sign and publish your Standing Redemption Counter (prices in base units); console approvals refuse it.',
   valun_counter_withdraw: 'Withdraw your Standing Redemption Counter; console approvals refuse it.',
   valun_present_note: "Present an issuer's notes you hold at its counter for a service; console approvals refuse it.",

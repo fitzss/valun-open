@@ -279,14 +279,14 @@ class Listing(Wave34):
     def test_schemas_all_stays_17_and_the_10_follow_the_forum_tools(self):
         self.assertEqual(len(schemas.ALL), 17)
         self.assertEqual(len(va.TOOL_NAMES), 17)
-        self.assertEqual(schemas.PRESENTMENT_TOOL_NAMES, READS + SIGNING)
-        self.assertEqual(va.PRESENTMENT_READ_ONLY_TOOLS, READS)
+        self.assertEqual(schemas.PRESENTMENT_TOOL_NAMES, READS + ('valun_audit_patch',) + SIGNING)
+        self.assertEqual(va.PRESENTMENT_READ_ONLY_TOOLS, READS + ('valun_audit_patch',))
         self.assertEqual(va.PRESENTMENT_SIGNING_TOOLS, SIGNING)
         self.assertFalse(set(va.PRESENTMENT_TOOLS) & (set(va.TOOL_NAMES) | set(va.FORUM_TOOLS)))
         self.assertFalse(set(va.PRESENTMENT_TOOLS) & set(mcp_server.COMMITS))
         for compact in (False, True):
             names = [t['name'] for t in schemas.all_tool_schemas(schemas.TESTNET, compact=compact)]
-            self.assertEqual(len(names), 36)                           # 17 + 7 .forum + 12 (Wave 34, 35, 36, 37, 38)
+            self.assertEqual(len(names), 37)                           # 17 + 7 .forum + 13 extended tools
             self.assertEqual(names, [t['name'] for t in schemas.for_network(schemas.TESTNET)] + list(schemas.FORUM_TOOL_NAMES)
                              + list(schemas.PRESENTMENT_TOOL_NAMES))
         for t in schemas.presentment_tool_schemas(compact=True):
@@ -297,7 +297,7 @@ class Listing(Wave34):
         for mode in ('ask', 'none', 'client-prompt', 'console'):
             with self.subTest(mode):
                 tools = mcp_server.tool_list(mode, schemas.TESTNET)
-                self.assertEqual(len(tools), 36)
+                self.assertEqual(len(tools), 37)
                 by = {t['name']: t for t in tools}
                 for name in READS:
                     self.assertEqual({k: by[name]['annotations'][k] for k in ('readOnlyHint', 'destructiveHint', 'idempotentHint')},
@@ -313,9 +313,9 @@ class Listing(Wave34):
         self.profile('none')
         rc, out, _ = self.cli('tools')
         names = [t['name'] for t in json.loads(out)]
-        self.assertEqual((rc, len(names)), (0, 36))
-        self.assertEqual(names[-12:], list(schemas.PRESENTMENT_TOOL_NAMES))
-        self.assertEqual(names[-19:-12], list(schemas.FORUM_TOOL_NAMES))
+        self.assertEqual((rc, len(names)), (0, 37))
+        self.assertEqual(names[-13:], list(schemas.PRESENTMENT_TOOL_NAMES))
+        self.assertEqual(names[-20:-13], list(schemas.FORUM_TOOL_NAMES))
 
     def test_classification(self):
         agent = va.ValunAgent(store=None)

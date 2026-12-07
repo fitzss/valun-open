@@ -227,7 +227,7 @@ class Tool(unittest.TestCase):
         self.assertEqual(schemas.VERIFY_BUNDLE['parameters']['properties']['bundle']['type'], ['object', 'string'])
         for compact in (False, True):
             listed = schemas.all_tool_schemas(schemas.TESTNET, compact=compact)
-            self.assertEqual(len(listed), 36)                  # 17 + 7 .forum + 12 (Wave 34 to 38)
+            self.assertEqual(len(listed), 37)                  # 17 + 7 .forum + 13 extended tools
             mine = next(t for t in listed if t['name'] == NAME)
             self.assertEqual(list(mine['parameters']['properties']),
                              ['bundle', 'expected_network', 'now_ms', 'mandate_record_pubkey'])
@@ -238,14 +238,14 @@ class Tool(unittest.TestCase):
         for mode in ('ask', 'none', 'client-prompt', 'console'):
             with self.subTest(mode):
                 tools = mcp_server.tool_list(mode, schemas.TESTNET)
-                self.assertEqual(len(tools), 36)
+                self.assertEqual(len(tools), 37)
                 t = next(x for x in tools if x['name'] == NAME)
                 self.assertEqual(t['title'], mcp_server.TITLES[NAME])
                 self.assertEqual(t['annotations'], {'title': mcp_server.TITLES[NAME], 'readOnlyHint': True,
                                                     'destructiveHint': False, 'idempotentHint': True,
                                                     'openWorldHint': False})
                 self.assertNotIn('_meta', t)
-                others = [x for x in tools if x['name'] != NAME]
+                others = [x for x in tools if x['name'] not in mcp_server.OFFLINE_TOOLS]
                 self.assertTrue(all(x['annotations']['openWorldHint'] for x in others))
 
     def test_it_is_never_a_commitment_and_prepares_no_text(self):
@@ -298,8 +298,8 @@ class Tool(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             rc = cli.main(['--profile', 'p', 'tools'])
         names = [t['name'] for t in json.loads(out.getvalue())]
-        self.assertEqual((rc, len(names)), (0, 36))
-        self.assertEqual(names[-12:], list(schemas.PRESENTMENT_TOOL_NAMES))
+        self.assertEqual((rc, len(names)), (0, 37))
+        self.assertEqual(names[-13:], list(schemas.PRESENTMENT_TOOL_NAMES))
         self.assertIn(NAME, names)
 
     def test_text_longer_than_the_limit_is_refused_before_it_is_read(self):

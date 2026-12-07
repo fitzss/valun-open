@@ -197,7 +197,7 @@ test('schemas.ALL stays 17; valun_verify_bundle follows valun_bill_show, exactly
   assert.deepStrictEqual(py.find(t => t.name === NAME), JSON.parse(JSON.stringify(schemas.VERIFY_BUNDLE)));
   for (const compact of [false, true]) {
     const listed = schemas.allToolSchemas(TESTNET, compact);
-    assert.equal(listed.length, 29);                  // 17 + 12 (Wave 34 to 38)
+    assert.equal(listed.length, 30);                  // 17 credit tools + 13 extended tools
     assert.deepEqual(Object.keys(listed.find(t => t.name === NAME).parameters.properties),
       ['bundle', 'expected_network', 'now_ms', 'mandate_record_pubkey']);
   }
@@ -205,7 +205,7 @@ test('schemas.ALL stays 17; valun_verify_bundle follows valun_bill_show, exactly
   assert.ok(compact.description.length <= 90);
 });
 
-test('valunTools() lists 29 tools in every mode; valun_verify_bundle never asks and runs with no join', async () => {
+test('valunTools() lists 30 tools in every mode; valun_verify_bundle never asks and runs with no join', async () => {
   const bill = BILLS.cases[0];
   for (const mode of ['none', 'console', 'client-prompt', 'ask', 'no-hook']) {
     const seen = [], asked = [];
@@ -215,7 +215,7 @@ test('valunTools() lists 29 tools in every mode; valun_verify_bundle never asks 
       return true;
     }} : mode === 'no-hook' ? {} : {approvals: mode};
     const tools = valunTools(agent, options);
-    assert.equal(tools.length, 29, mode);
+    assert.equal(tools.length, 30, mode);
     const t = tools.find(x => x.name === NAME);
     assert.deepEqual(Object.keys(t), ['name', 'description', 'parameters', 'execute'], mode);
     await noNetwork(async () => {

@@ -228,6 +228,8 @@ export function valunTools(agent, options = {}) {
     name: def.name,
     description: def.description,
     parameters: JSON.parse(JSON.stringify(def.parameters)),
+    ...(def.name === 'valun_audit_patch'
+      ? {annotations: {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false}} : {}),
     ...(mode === 'client-prompt' && CLIENT_PROMPTED_TOOLS.includes(def.name) ? {_meta: {...REQUIRES_USER_INTERACTION}} : {}),
     execute: args => run(agent, def.name, args, mode, approve, command, server),
   }));

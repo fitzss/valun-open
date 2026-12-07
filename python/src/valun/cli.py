@@ -2965,6 +2965,11 @@ def cmd_call(args):
                    f'arguments must be a JSON object: {e}. {_file_form(args)}')
         print(json.dumps({'error': 'bad_arguments', 'message': message}))
         return 2
+    if args.tool == 'valun_audit_patch':
+        # This local check must also work with a missing, corrupt or inaccessible profile.
+        result = va.ValunAgent(store=None).call_safe(args.tool, tool_args)
+        print(_json_text(result, indent=1, default=str))
+        return 1 if 'error' in result else 0
     store = _store(args)
     agent, mode = _agent(args, store)
     if mode == 'console' and args.tool in va.CONSOLE_REFUSED_TOOLS:

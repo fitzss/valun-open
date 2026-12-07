@@ -829,12 +829,12 @@ class Surfaces(Wave38):
         self.assertEqual((b['type'], b['minimum'], b['maximum']), ('integer', 1, 10_000_000))
         for compact in (False, True):
             names = [t['name'] for t in schemas.all_tool_schemas(schemas.TESTNET, compact=compact)]
-            self.assertEqual(len(names), 36)
+            self.assertEqual(len(names), 37)
             self.assertEqual(names.index('valun_gh_claim_status'), names.index('valun_verify_bundle') + 1)
         for mode in ('ask', 'none', 'client-prompt', 'console'):
             with self.subTest(mode):
                 tools = {t['name']: t for t in mcp_server.tool_list(mode, schemas.TESTNET)}
-                self.assertEqual(len(tools), 36)
+                self.assertEqual(len(tools), 37)
                 t = tools['valun_gh_claim_status']
                 self.assertEqual(t['title'], 'Valun: where a GitHub bounty claim stands')
                 self.assertIs(t['annotations']['readOnlyHint'], True)

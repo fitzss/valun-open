@@ -595,7 +595,7 @@ test('issueCommentClaim and titleNamesIssue: the pure rules', () => {
 });
 
 // ======================= valun_gh_claim_status (MCP) =======================
-test('valun_gh_claim_status: schema as agreed with Python, read only, listed right after valun_verify_bundle (29 tools)', () => {
+test('valun_gh_claim_status: schema as agreed with Python, read only, listed right after valun_verify_bundle (30 tools)', () => {
   const s = schemas.GH_CLAIM_STATUS;
   assert.equal(s.name, 'valun_gh_claim_status');
   assert.deepEqual(s.parameters.required, ['repo', 'issue']);
@@ -625,7 +625,7 @@ test('valun_gh_claim_status runs in every mode without asking, adds what_this_me
       const asked = [];
       const options = mode === 'ask' ? {approve: async (...a) => { asked.push(a); return true; }} : {approvals: mode};
       const tools = Object.fromEntries(valunTools(new ValunAgent(clientOf(fake)), options).map(t => [t.name, t]));
-      assert.equal(Object.keys(tools).length, 29);
+      assert.equal(Object.keys(tools).length, 30);
       const t = tools.valun_gh_claim_status;
       assert.equal(t._meta, undefined);
       const r = await t.execute({repo: REPO, issue: ISSUE});

@@ -26,7 +26,7 @@ test('the tools in the common framework shape; parameters are mutable copies of 
   const listed = [...schemas.ALL, ...schemas.PRESENTMENT_TOOLS];   // the 17 credit tools, then the 11 of Wave 34 to 37
   assert.deepEqual(tools.map(t => t.name), listed.map(t => t.name));
   for (const [i, t] of tools.entries()) {
-    assert.deepEqual(Object.keys(t), ['name', 'description', 'parameters', 'execute']);
+    assert.deepEqual(Object.keys(t), ['name', 'description', 'parameters', ...(t.name === 'valun_audit_patch' ? ['annotations'] : []), 'execute']);
     assert.equal(t.description, listed[i].description);
     assert.deepEqual(t.parameters, listed[i].parameters);
     assert.notEqual(t.parameters, listed[i].parameters);
