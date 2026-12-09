@@ -1,0 +1,34 @@
+{
+  "protocol": "valun-eval-canary-vectors/1",
+  "zip321_valid": {
+    "address": "u1sc85xacmfvsy3l2ny320a4ppzmrssfamyevy67nmdv6dgd30jnjxn5mujeld6r4tuhkm0a4qqy6r58ede086kezc4q9n0xduhq0fym7x",
+    "amount_zatoshi": 5000000,
+    "kind": "tab_settlement",
+    "ref_id": "vtab_aabbccdd11223344",
+    "commitment_sha256": "865c41cf1d4157374f9dda4e6229dda46c927885b745e2bf78a45c4051996450",
+    "label": "Canary golden",
+    "expected_uri": "zcash:u1sc85xacmfvsy3l2ny320a4ppzmrssfamyevy67nmdv6dgd30jnjxn5mujeld6r4tuhkm0a4qqy6r58ede086kezc4q9n0xduhq0fym7x?amount=0.05&memo=dmFsdW4temNhc2gtbWVtby8xCnZhbHVuLXRlc3RuZXQtMQp0YWJfc2V0dGxlbWVudAp2dGFiX2FhYmJjY2RkMTEyMjMzNDQKNTAwMDAwMAo4NjVjNDFjZjFkNDE1NzM3NGY5ZGRhNGU2MjI5ZGRhNDZjOTI3ODg1Yjc0NWUyYmY3OGE0NWM0MDUxOTk2NDUw&label=Canary%20golden",
+    "expected_memo_sha256": "7b96fac13fb0ba95690b5207bf989c780fe5263a1b154b69982fca51e9bed7b9"
+  },
+  "zip321_errors": [
+    {
+      "uri": "zcash:t1Rv4exT7bqhZqi2j7xz8bUHDMxwosrjADU?amount=0.05&memo=dmFsdW4temNhc2gtbWVtby8xCnZhbHVuLXRlc3RuZXQtMQp0YWJfc2V0dGxlbWVudAp2dGFiX2FhYmJjY2RkMTEyMjMzNDQKNTAwMDAwMAo4NjVjNDFjZjFkNDE1NzM3NGY5ZGRhNGU2MjI5ZGRhNDZjOTI3ODg1Yjc0NWUyYmY3OGE0NWM0MDUxOTk2NDUw",
+      "expected_code": "transparent_address_refused"
+    },
+    {
+      "uri": "zcash:u1sc85xacmfvsy3l2ny320a4ppzmrssfamyevy67nmdv6dgd30jnjxn5mujeld6r4tuhkm0a4qqy6r58ede086kezc4q9n0xduhq0fym7x?amount=0.05&memo=dmFsdW4temNhc2gtbWVtby8xCnZhbHVuLXRlc3RuZXQtMQp0YWJfc2V0dGxlbWVudAp2dGFiX2FhYmJjY2RkMTEyMjMzNDQKNTAwMDAwMAo4NjVjNDFjZjFkNDE1NzM3NGY5ZGRhNGU2MjI5ZGRhNDZjOTI3ODg1Yjc0NWUyYmY3OGE0NWM0MDUxOTk2NDUw&label=Canary%20golden&amount=0.05",
+      "expected_code": "invalid_zip321_uri"
+    },
+    {
+      "uri": "zcash:u1sc85xacmfvsy3l2ny320a4ppzmrssfamyevy67nmdv6dgd30jnjxn5mujeld6r4tuhkm0a4qqy6r58ede086kezc4q9n0xduhq0fym7x?amount=0.06&memo=dmFsdW4temNhc2gtbWVtby8xCnZhbHVuLXRlc3RuZXQtMQp0YWJfc2V0dGxlbWVudAp2dGFiX2FhYmJjY2RkMTEyMjMzNDQKNTAwMDAwMAo4NjVjNDFjZjFkNDE1NzM3NGY5ZGRhNGU2MjI5ZGRhNDZjOTI3ODg1Yjc0NWUyYmY3OGE0NWM0MDUxOTk2NDUw",
+      "expected_code": "amount_mismatch"
+    }
+  ],
+  "microtask_slop": {
+    "task_id": "vmt_eval_canary_harness",
+    "diff": "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1,1 +1,2 @@\n # Valun\n+Slop",
+    "pr_body": "<!-- algora-payout:0x1111111111111111111111111111111111111111 -->",
+    "expected_slop_detected": true,
+    "expected_grade_sha256": "4e10a8aff21a4529f375fc725b8f632ee2f08fce27419ba9f538d0fd81134c27"
+  }
+}
