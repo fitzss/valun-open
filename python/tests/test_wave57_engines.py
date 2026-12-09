@@ -144,5 +144,60 @@ class Wave57EnginesTest(unittest.TestCase):
         self.assertEqual(json.loads(buf.getvalue())['capabilities'], list(coop.COOP_CAPABILITIES))
 
 
+    def test_vmt_bond_expiry_edge(self):
+        c_sec, b_sec = basis.generate_secret(), basis.generate_secret()
+        diff = 'c' * 64
+        exp_iso = '2027-06-01T00:00:00.000Z'
+        exp_ms = int(datetime.datetime(2027, 6, 1, tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+        pr_bond = bond.sign_pr_bond({
+            'network': 'valun-testnet-1', 'repo': 'fitzss/valun-open', 'pr_number': 46, 'diff_sha256': diff,
+            'contributor_handle': 'alice-edge', 'maintainer_handle': 'bob-maint',
+            'amount': 1_000_000, 'backer_handle': 'carol-backer', 'agent_harness': 'custom', 'expires_at': exp_iso,
+        }, c_sec)
+
+        # 1. Exact expires_at == now_ms must be refused
+        self.assertTrue(bond.verify_pr_bond(pr_bond, now_ms=exp_ms - 1))
+        self.assertFalse(bond.verify_pr_bond(pr_bond, now_ms=exp_ms))
+        at_boundary = bond.evaluate_bond_gate(
+            diff_audit={'clean': True, 'diff_sha256': diff}, bond=pr_bond, min_bond_units=1_000_000, now_ms=exp_ms,
+        )
+        self.assertFalse(at_boundary['pass'])
+        self.assertEqual(at_boundary['reason'], 'bond_or_vouch_required')
+
+        # 2. Backer cap < min_bond_units refused
+        from valun._engine_common import sha256
+        small_bond = bond.sign_pr_bond({
+            'network': 'valun-testnet-1', 'repo': 'fitzss/valun-open', 'pr_number': 46, 'diff_sha256': diff,
+            'contributor_handle': 'alice-edge', 'maintainer_handle': 'bob-maint',
+            'amount': 400_000, 'backer_handle': 'carol-backer', 'agent_harness': 'custom', 'expires_at': exp_iso,
+        }, c_sec)
+        under_cap_vouch = bond.sign_bond_vouch({
+            'network': 'valun-testnet-1', 'bond_digest': sha256(bond.bond_create_statement(small_bond)),
+            'backer_handle': 'carol-backer', 'cap_amount': 999_999, 'expires_at': exp_iso,
+        }, b_sec)
+        under_cap_gate = bond.evaluate_bond_gate(
+            diff_audit={'clean': True, 'diff_sha256': diff},
+            bond=dict(small_bond, vouch=under_cap_vouch), min_bond_units=1_000_000, now_ms=exp_ms - 1000,
+        )
+        self.assertFalse(under_cap_gate['pass'])
+        self.assertEqual(under_cap_gate['reason'], 'bond_or_vouch_required')
+
+        # 3. diff_sha256 mismatch rejected
+        mismatch_gate = bond.evaluate_bond_gate(
+            diff_audit={'clean': True, 'diff_sha256': 'd' * 64}, bond=pr_bond, min_bond_units=1_000_000, now_ms=exp_ms - 1000,
+        )
+        self.assertFalse(mismatch_gate['pass'])
+        self.assertEqual(mismatch_gate['reason'], 'bond_or_vouch_required')
+
+        # 4. Clean 0-bond Passport passes
+        passport_gate = bond.evaluate_bond_gate(
+            passport={'verified': True, 'zero_bond_eligible': True},
+            diff_audit={'clean': True, 'diff_sha256': diff}, bond=None, min_bond_units=1_000_000, now_ms=exp_ms,
+        )
+        self.assertTrue(passport_gate['pass'])
+        self.assertEqual(passport_gate['reason'], 'clean_pr_passport')
+        self.assertEqual(passport_gate['required_bond_units'], 0)
+
 if __name__ == '__main__':
     unittest.main()

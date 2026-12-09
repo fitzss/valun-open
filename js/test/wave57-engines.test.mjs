@@ -159,3 +159,69 @@ test('Wave 57 JS bond & coop: signing, verification, gate evaluation, 3-way loop
   assert.equal(await runCli(['coop', 'capabilities', '--json'], {out: s => lines.push(s)}), 0);
   assert.deepEqual(JSON.parse(lines.pop()).capabilities, [...COOP_CAPABILITIES]);
 });
+
+test('vmt_bond_expiry_edge: exact expires_at == nowMs refusal, backer cap < minBond, diff_sha256 mismatch, and 0-bond Passport pass', () => {
+  const cSec = generateSecret(), bSec = generateSecret();
+  const diff = 'c'.repeat(64);
+  const expIso = '2027-06-01T00:00:00.000Z';
+  const expMs = Date.parse(expIso);
+
+  const bond = signPrBond({
+    network: 'valun-testnet-1', repo: 'fitzss/valun-open', pr_number: 46, diff_sha256: diff,
+    contributor_handle: 'alice-edge', maintainer_handle: 'bob-maint',
+    amount: 1_000_000, backer_handle: 'carol-backer', agent_harness: 'custom', expires_at: expIso,
+  }, cSec);
+
+  // 1. Exact expires_at == nowMs must be refused (strictly greater required)
+  assert.equal(verifyPrBond(bond, {nowMs: expMs - 1}), true);
+  assert.equal(verifyPrBond(bond, {nowMs: expMs}), false);
+  const atBoundary = evaluateBondGate({
+    diffAudit: {clean: true, diff_sha256: diff},
+    bond,
+    minBondUnits: 1_000_000,
+    nowMs: expMs,
+  });
+  assert.equal(atBoundary.pass, false);
+  assert.equal(atBoundary.reason, 'bond_or_vouch_required');
+
+  // 2. Backer cap < minBondUnits refused even with valid vouch
+  const smallBond = signPrBond({
+    network: 'valun-testnet-1', repo: 'fitzss/valun-open', pr_number: 46, diff_sha256: diff,
+    contributor_handle: 'alice-edge', maintainer_handle: 'bob-maint',
+    amount: 400_000, backer_handle: 'carol-backer', agent_harness: 'custom', expires_at: expIso,
+  }, cSec);
+  const underCapVouch = signBondVouch({
+    network: 'valun-testnet-1', bond_digest: sha256(bondCreateStatement(smallBond)),
+    backer_handle: 'carol-backer', cap_amount: 999_999, expires_at: expIso,
+  }, bSec);
+  const underCapGate = evaluateBondGate({
+    diffAudit: {clean: true, diff_sha256: diff},
+    bond: {...smallBond, vouch: underCapVouch},
+    minBondUnits: 1_000_000,
+    nowMs: expMs - 1000,
+  });
+  assert.equal(underCapGate.pass, false);
+  assert.equal(underCapGate.reason, 'bond_or_vouch_required');
+
+  // 3. diff_sha256 mismatch rejected
+  const mismatchGate = evaluateBondGate({
+    diffAudit: {clean: true, diff_sha256: 'd'.repeat(64)},
+    bond,
+    minBondUnits: 1_000_000,
+    nowMs: expMs - 1000,
+  });
+  assert.equal(mismatchGate.pass, false);
+  assert.equal(mismatchGate.reason, 'bond_or_vouch_required');
+
+  // 4. Clean 0-bond Passport passes without bond
+  const passportGate = evaluateBondGate({
+    passport: {verified: true, zero_bond_eligible: true},
+    diffAudit: {clean: true, diff_sha256: diff},
+    bond: null,
+    minBondUnits: 1_000_000,
+    nowMs: expMs,
+  });
+  assert.equal(passportGate.pass, true);
+  assert.equal(passportGate.reason, 'clean_pr_passport');
+  assert.equal(passportGate.required_bond_units, 0);
+});
