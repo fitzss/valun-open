@@ -138,7 +138,7 @@ test('JS and Python gitbills_mcp agree byte-for-byte on 100 shared SSRF/envelope
     '    out.append({"isError": r["isError"], "error": r["structuredContent"].get("error"), "text": r["content"][0]["text"]})',
     'sys.stdout.write(json.dumps(out, ensure_ascii=False))',
   ].join('\n');
-  const pyOut = JSON.parse(execFileSync('python3', ['-B', '-c', pyCode], { input: JSON.stringify(cases), encoding: 'utf8' }));
+  const pyOut = JSON.parse(execFileSync((process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c', pyCode], { input: JSON.stringify(cases), encoding: 'utf8' }));
   for (let i = 0; i < cases.length; i += 1) {
     const c = cases[i];
     const jsRes = await dispatchGitbillsMcpTool(c.tool, c.args, {
