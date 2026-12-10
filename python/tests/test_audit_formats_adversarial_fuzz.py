@@ -8,7 +8,7 @@ Exercises to_sarif, to_junit_xml, and to_github_annotations across:
 - Strict xml.etree.ElementTree.fromstring validation on every JUnit XML output.
 - Strict JSON + SARIF 2.1.0 schema invariant checks on every SARIF output.
 - Byte-exact output parity between Python audit_formats.py and Node.js
-  audit_formats.js across 600 shared adversarial cases.
+  audit_formats.js across 500 shared adversarial cases.
 Zero third-party dependencies, zero network calls, runtime < 10s.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ from valun.audit_formats import to_github_annotations, to_junit_xml, to_sarif
 SEED = 20261203
 TOTAL_FINDINGS_TARGET = 25_000
 BATCH_SIZE = 250
-NUM_BATCHES = TOTAL_FINDINGS_TARGET // BATCH_SIZE  # 250 reports * 100 findings = 25,000 findings
+NUM_BATCHES = TOTAL_FINDINGS_TARGET // BATCH_SIZE  # 100 reports * 250 findings = 25,000 findings
 PARITY_CASES = 500
 
 ADV_TOKENS = (
@@ -187,8 +187,8 @@ class AuditFormatsAdversarialFuzzTests(unittest.TestCase):
 
         self.assertGreaterEqual(total_findings, TOTAL_FINDINGS_TARGET)
 
-    def test_byte_exact_python_js_parity_across_600_adversarial_cases(self):
-        """Assert byte-exact parity between audit_formats.py and audit_formats.js on 600 cases."""
+    def test_byte_exact_python_js_parity_across_500_adversarial_cases(self):
+        """Assert byte-exact parity between audit_formats.py and audit_formats.js on 500 cases."""
         node = shutil.which('node')
         if not node:
             self.skipTest('node not available')
@@ -217,6 +217,7 @@ class AuditFormatsAdversarialFuzzTests(unittest.TestCase):
             cwd=str(ROOT),
             capture_output=True,
             text=True,
+            encoding='utf-8',
             check=True,
         )
         js_results = json.loads(proc.stdout)

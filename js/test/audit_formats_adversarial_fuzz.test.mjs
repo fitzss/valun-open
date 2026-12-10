@@ -126,7 +126,7 @@ test('JS and Python audit_formats match byte-for-byte across 500 shared adversar
     'sys.stdout.write(json.dumps(out, ensure_ascii=False))',
   ].join('\n');
   const pyOut = JSON.parse(
-    execFileSync('python3', ['-B', '-c', pyCode], {
+    execFileSync((process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c', pyCode], {
       input: JSON.stringify(cases),
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
