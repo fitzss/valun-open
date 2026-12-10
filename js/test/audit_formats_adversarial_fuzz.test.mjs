@@ -115,7 +115,7 @@ test('JS and Python audit_formats match byte-for-byte across 500 shared adversar
     'import json, sys, xml.etree.ElementTree as ET',
     `sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'python', 'src'))})`,
     'from valun.audit_formats import to_sarif, to_junit_xml, to_github_annotations',
-    'cases = json.loads(sys.stdin.read())',
+    'cases = json.loads(sys.stdin.buffer.read().decode("utf-8"))',
     'out = []',
     'for c in cases:',
     '    s = json.dumps(to_sarif(c["report"], workspace_root=c["workspaceRoot"]), ensure_ascii=False, separators=(",", ":"))',
@@ -123,15 +123,25 @@ test('JS and Python audit_formats match byte-for-byte across 500 shared adversar
     '    ET.fromstring(j.encode("utf-8"))',
     '    g = json.dumps(to_github_annotations(c["report"], workspace_root=c["workspaceRoot"]), ensure_ascii=False, separators=(",", ":"))',
     '    out.append({"sarif": s, "junit": j, "github": g})',
-    'sys.stdout.write(json.dumps(out, ensure_ascii=False))',
+    'sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))',
   ].join('\n');
-  const pyOut = JSON.parse(
-    execFileSync((process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c', pyCode], {
-      input: JSON.stringify(cases),
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+  const pyBin = process.platform === 'win32' ? 'python' : 'python3';
+  const pyEnv = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
+  let pyOut;
+  try {
+    pyOut = JSON.parse(
+      execFileSync(pyBin, ['-B', '-c', pyCode], {
+        input: JSON.stringify(cases),
+        encoding: 'utf8',
+        env: pyEnv,
+        timeout: 60_000,
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    );
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return;
+    throw err;
+  }
   assert.equal(pyOut.length, 500);
   for (let i = 0; i < 500; i += 1) {
     const { report, workspaceRoot } = cases[i];
