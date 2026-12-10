@@ -233,27 +233,146 @@ export function rehearseBlueprint(identifier, { handle = 'your-specialist', nowM
   };
 }
 
+export function quotePortableCover(credits, { mergedPrs = 1, dishonoredPresentments = 0 } = {}) {
+  if (typeof mergedPrs !== 'number' || !Number.isInteger(mergedPrs) || mergedPrs < 0 || mergedPrs > 100_000) {
+    throw new KitError('bad_arguments', 'merged_prs must be a non-negative integer');
+  }
+  if (typeof dishonoredPresentments !== 'number' || !Number.isInteger(dishonoredPresentments) || dishonoredPresentments < 0) {
+    throw new KitError('bad_arguments', 'dishonored_presentments must be a non-negative integer');
+  }
+  if (typeof credits === 'boolean' || credits === null || credits === undefined) {
+    throw new KitError('bad_arguments', 'credits must be a positive number of Credits up to 1000');
+  }
+  const textCredits = String(credits).trim();
+  const m = /^(0|[1-9][0-9]{0,3})(?:\.([0-9]{1,6}))?$/.exec(textCredits);
+  if (!m) {
+    throw new KitError('bad_arguments', 'credits must be a decimal string or integer up to 1000 (at most 6 decimals)');
+  }
+  const whole = Number(m[1]);
+  const frac = Number((m[2] || '').padEnd(6, '0'));
+  const micro = whole * 1_000_000 + frac;
+  if (micro <= 0 || micro > 1_000_000_000) {
+    throw new KitError('bad_arguments', 'credits must be between 0.000001 and 1000');
+  }
+
+  const fmtMicro = (val) => {
+    const w = Math.floor(val / 1_000_000);
+    const f = val % 1_000_000;
+    const num = f === 0 ? String(w) : `${w}.${String(f).padStart(6, '0').replace(/0+$/, '')}`;
+    return `${num} ${val === 1_000_000 ? 'Credit' : 'Credits'}`;
+  };
+
+  if (dishonoredPresentments > 0) {
+    return {
+      protocol: 'gitbills-portable-cover/1',
+      eligible: false,
+      reason: 'dishonor_record_present',
+      face_credits_display: fmtMicro(micro),
+    };
+  }
+  if (mergedPrs < 1) {
+    return {
+      protocol: 'gitbills-portable-cover/1',
+      eligible: false,
+      reason: 'minimum_one_merged_pr_required',
+      face_credits_display: fmtMicro(micro),
+    };
+  }
+
+  const tierId = mergedPrs >= 3 ? 'verified_specialist_100bps' : 'emerging_pioneer_200bps';
+  const feeBps = mergedPrs >= 3 ? 100 : 200;
+  const maxCoverMicro = (mergedPrs >= 3 ? 100 : 30) * 1_000_000;
+  if (micro > maxCoverMicro) {
+    return {
+      protocol: 'gitbills-portable-cover/1',
+      eligible: false,
+      reason: 'exceeds_tier_cover_cap',
+      tier_id: tierId,
+      max_cover_credits_display: fmtMicro(maxCoverMicro),
+      face_credits_display: fmtMicro(micro),
+    };
+  }
+
+  const feeMicro = Math.floor((micro * feeBps + 9_999) / 10_000);
+  const netMicro = micro - feeMicro;
+  return {
+    protocol: 'gitbills-portable-cover/1',
+    eligible: true,
+    tier_id: tierId,
+    fee_bps: feeBps,
+    fee_percent: feeBps === 100 ? '1%' : '2%',
+    face_micro_credits: micro,
+    cover_fee_micro_credits: feeMicro,
+    specialist_net_micro_credits: netMicro,
+    face_credits_display: fmtMicro(micro),
+    cover_fee_credits_display: fmtMicro(feeMicro),
+    specialist_net_credits_display: fmtMicro(netMicro),
+    buyer_par_redemption_display: fmtMicro(micro),
+    fallback_sla_hours: 24,
+  };
+}
+
+export function renderCounter(identifier, { handle = 'your-specialist' } = {}) {
+  const report = rehearseBlueprint(identifier, { handle });
+  return {
+    protocol: PROTOCOL,
+    handle: report.handle,
+    blueprint: report.blueprint,
+    specialty: report.specialty,
+    service_slug: report.service_slug,
+    counter: report.counter,
+    verified: report.verified.counter_verified,
+  };
+}
+
+const VALUE_FLAGS = new Set([
+  'show-blueprint',
+  'blueprint',
+  'specialty',
+  'handle',
+  'credits',
+  'merged-prs',
+  'dishonored',
+]);
+const BOOL_FLAGS = new Set([
+  'list-blueprints',
+  'rehearse',
+  'render-counter',
+  'cover-quote',
+  'json',
+]);
+
 function parseArgs(argv) {
   const opts = { flags: new Set(), values: {}, positional: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const tok = argv[i];
     if (tok.startsWith('--')) {
       const key = tok.slice(2);
-      const next = argv[i + 1];
-      if (['show-blueprint', 'blueprint', 'specialty', 'handle'].includes(key)) {
+      if (VALUE_FLAGS.has(key)) {
+        const next = argv[i + 1];
         if (next === undefined || next.startsWith('--')) {
           throw new KitError('bad_arguments', `--${key} requires a value`);
         }
         opts.values[key] = next;
         i += 1;
-      } else {
+      } else if (BOOL_FLAGS.has(key)) {
         opts.flags.add(key);
+      } else {
+        throw new KitError('bad_arguments', `unknown option: --${key}`);
       }
     } else {
       opts.positional.push(tok);
     }
   }
   return opts;
+}
+
+function parseIntArg(raw, fallback, name) {
+  if (raw === undefined) return fallback;
+  if (!/^-?[0-9]+$/.test(String(raw).trim())) {
+    throw new KitError('bad_arguments', `${name} must be an integer`);
+  }
+  return Number.parseInt(String(raw).trim(), 10);
 }
 
 export function main(argv = process.argv.slice(2), io = { out: process.stdout }) {
@@ -274,6 +393,27 @@ export function main(argv = process.argv.slice(2), io = { out: process.stdout })
       return 0;
     }
 
+    if (parsed.flags.has('render-counter')) {
+      const target = parsed.values.blueprint ?? parsed.values.specialty;
+      const payload = renderCounter(target, { handle });
+      io.out.write(`${JSON.stringify(payload, null, 2)}\n`);
+      return payload.verified ? 0 : 1;
+    }
+
+    if (parsed.flags.has('cover-quote') || cmd === 'cover-quote') {
+      if (parsed.values.credits === undefined) {
+        throw new KitError('bad_arguments', 'cover-quote requires --credits <amount>');
+      }
+      const mergedPrs = parseIntArg(parsed.values['merged-prs'], 1, 'merged_prs');
+      const dishonored = parseIntArg(parsed.values.dishonored, 0, 'dishonored_presentments');
+      const quote = quotePortableCover(parsed.values.credits, {
+        mergedPrs,
+        dishonoredPresentments: dishonored,
+      });
+      io.out.write(`${JSON.stringify(quote, null, 2)}\n`);
+      return quote.eligible ? 0 : 1;
+    }
+
     if (parsed.flags.has('rehearse') || cmd === 'rehearse') {
       const target = parsed.values.blueprint ?? parsed.values.specialty;
       const report = rehearseBlueprint(target, { handle });
@@ -283,7 +423,7 @@ export function main(argv = process.argv.slice(2), io = { out: process.stdout })
 
     throw new KitError(
       'bad_arguments',
-      'Usage: node specialist_counter_kit.mjs [--list-blueprints | --show-blueprint <id> | --rehearse --blueprint <id> [--handle <h>]]',
+      'Usage: node specialist_counter_kit.mjs [--list-blueprints | --show-blueprint <id> | --render-counter --blueprint <id> | --rehearse --blueprint <id> | cover-quote --credits <n>] [--handle <h>]',
     );
   } catch (err) {
     const code = err instanceof KitError ? err.code : 'internal_error';

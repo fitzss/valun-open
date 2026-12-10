@@ -88,7 +88,7 @@ test('CLI rejects unknown blueprints and invalid handles with exit code 2', () =
 });
 
 test('Node.js blueprint catalog matches Python specialist_counter_kit.py definitions exactly', () => {
-  const pyJson = execFileSync('python3', ['-B', KIT_PY, 'blueprints', '--handle', 'alice-dev', '--json'], {
+  const pyJson = execFileSync((process.platform === 'win32' ? 'python' : 'python3'), ['-B', KIT_PY, 'blueprints', '--handle', 'alice-dev', '--json'], {
     cwd: ROOT,
     encoding: 'utf8',
   });
@@ -106,5 +106,57 @@ test('Node.js blueprint catalog matches Python specialist_counter_kit.py definit
     assert.equal(jsBp.sla_hours, pyBp.sla_hours);
     assert.equal(jsBp.deliverable, pyBp.deliverable);
     assert.equal(jsBp.buyer_fit, pyBp.buyer_fit);
+  }
+});
+
+test('CLI --render-counter emits a verified offline counter object and rejects unknown flags with exit 2', () => {
+  const rendered = runNodeCli(['--render-counter', '--blueprint', 'fuzz-parity-24h', '--handle', 'alice-dev']);
+  assert.equal(rendered.status, 0, rendered.stdout);
+  const data = JSON.parse(rendered.stdout);
+  assert.equal(data.protocol, PROTOCOL);
+  assert.equal(data.blueprint, 'fuzz-parity-24h');
+  assert.equal(data.verified, true);
+  assert.equal(typeof data.counter.signature, 'string');
+
+  const unknown = runNodeCli(['--list-blueprints', '--bogus-flag']);
+  assert.equal(unknown.status, 2);
+  assert.equal(JSON.parse(unknown.stdout).error, 'bad_arguments');
+});
+
+test('Node.js cover-quote and rehearse match Python specialist_counter_kit.py outputs', () => {
+  const pyBin = process.platform === 'win32' ? 'python' : 'python3';
+  const quoteCases = [
+    ['5', '1', '0'],
+    ['10', '3', '0'],
+    ['50', '1', '0'],
+    ['5', '0', '0'],
+    ['5', '5', '1'],
+  ];
+  for (const [credits, mergedPrs, dishonored] of quoteCases) {
+    const pyRes = spawnSync(
+      pyBin,
+      ['-B', KIT_PY, 'cover-quote', '--credits', credits, '--merged-prs', mergedPrs, '--dishonored', dishonored, '--json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    const jsRes = runNodeCli([
+      'cover-quote', '--credits', credits, '--merged-prs', mergedPrs, '--dishonored', dishonored, '--json',
+    ]);
+    assert.equal(jsRes.status, pyRes.status, `exit mismatch for credits=${credits}`);
+    assert.deepEqual(JSON.parse(jsRes.stdout), JSON.parse(pyRes.stdout));
+  }
+
+  for (const specialty of ['fuzz', 'openapi', 'mcp', 'sarif']) {
+    const pyRaw = execFileSync(
+      pyBin,
+      ['-B', KIT_PY, 'rehearse', '--specialty', specialty, '--json'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    const pyReport = JSON.parse(pyRaw);
+    const jsRes = runNodeCli(['rehearse', '--specialty', specialty, '--handle', 'alice-dev']);
+    assert.equal(jsRes.status, 0, jsRes.stdout);
+    const jsReport = JSON.parse(jsRes.stdout);
+    assert.equal(jsReport.specialty, pyReport.specialty);
+    assert.equal(jsReport.service_slug, pyReport.service_slug);
+    assert.equal(jsReport.verified.ok, true);
   }
 });
