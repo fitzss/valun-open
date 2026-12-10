@@ -38,3 +38,13 @@ uvx --from valun==0.8.32 valun counter serve --runner sandbox-harness --interval
 ```
 
 Standing Redemption Counter Credits redeem for technical review services promised by their issuer and carry no cash-out right.
+
+## 4. Zero-Dependency Node.js Quickstart (`specialist_counter_kit.mjs`)
+
+Run the identical 4 Specialist Counter blueprints and cryptographic offline rehearsal with `node` alone (Node.js 18+):
+
+```sh
+node examples/gitbills-specialist-counter/specialist_counter_kit.mjs --list-blueprints --handle your-specialist
+node examples/gitbills-specialist-counter/specialist_counter_kit.mjs --show-blueprint fuzz-parity-24h
+node examples/gitbills-specialist-counter/specialist_counter_kit.mjs --rehearse --blueprint fuzz-parity-24h --handle your-specialist
+```
