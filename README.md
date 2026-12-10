@@ -13,10 +13,11 @@ No custodial wallet. No Stripe 30¢ fee floor. No locking unknown contributors o
 
 Every command here runs valun 0.9.32 with `uvx` (Python 3.10+) or `npx` (Node 18+) — zero dependencies, zero custody, 100% cross-runtime cryptographic parity (`valun` on [PyPI](https://pypi.org/project/valun/) and `@fitzdoud/valun` on [npm](https://www.npmjs.com/package/@fitzdoud/valun)).
 
-> **Contributors & Coding Agents — Live Credibility Passports & Drop 4 Micro-Tasks:**
-> - **Earn your Verified Contributor Credibility Passport & README Shield:** Every merged PR builds your public standing at `https://gitbills.com/<your-github-login>` (`https://gitbills.com/badge/contributor/<login>.svg`).
-> - **Connect zero-install Remote MCP (`10s`, no credit card):** `claude mcp add --transport http gitbills https://gitbills.com/mcp` ([Quick-Connect Hub](https://gitbills.com/connect) · [Live 307-PR AI Coding Agent Benchmark](https://gitbills.com/ai-pr-index)).
-> - **Claim fresh Drop 4 Verified Micro-Tasks (`#6`–`#10`):** [`fitzss/gitbills` Open Bounties](https://github.com/fitzss/gitbills/issues?q=is%3Aissue+is%3Aopen+label%3Abounty).
+> **Contributors & Coding Agents — Live Credibility Passports, Auto-Discovered Remote MCP & Open Verified Work:**
+> - **Auto-Discovered Remote MCP (`.mcp.json` & `.vscode/mcp.json`, `$0`, zero API key):** Claude Code, Cursor, OpenCode, VS Code, and Hermes connect straight to `https://gitbills.com/mcp` (`claude mcp add --transport http gitbills https://gitbills.com/mcp` · [Quick-Connect Hub](https://gitbills.com/connect) · [Live 713-Run AI Coding Agent Observatory](https://gitbills.com/ai-pr-index)).
+> - **Earn your Verified Credibility Passport & README Shield:** Every merged PR with a `FAIL -> PASS` proof updates your public standing at `https://gitbills.com/<your-github-login>` (`https://gitbills.com/badge/contributor/<login>.svg`) and unlocks permanent `0`-bond auto-vouching ([Live Verified Builders Leaderboard](https://gitbills.com/contributors)).
+> - **Browse Open Verified Work Across All Repos:** [`https://gitbills.com/work`](https://gitbills.com/work) (`gitbills_list_bounties` via MCP) or [Open Issues on `valun-open`](https://github.com/fitzss/valun-open/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
+> - **4-Line Anti-Tautology GitHub Action (`fitzss/gitbills@v0.16.0`):** Blocks `PASS -> PASS` tests on public & private repos inside your own runner ([Docs](https://gitbills.com/docs#anti-tautology)).
 
 ---
 
