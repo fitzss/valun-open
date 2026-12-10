@@ -2212,39 +2212,57 @@ def cmd_doctor(args):
     if getattr(args, 'dir', None) is not None or getattr(args, 'repo', None) is not None:
         return _gh_doctor(args)
     name = _profile(args)
-    ok, problems, alerts = [], [], []
-    ok.append(f'Valun {__version__}, Python {sys.version.split()[0]} on {sys.platform}; profiles in {home_dir()}')
+    json_mode = bool(getattr(args, 'json', False))
+    ok, problems, alerts, checks = [], [], [], []
+
+    def _rec(name_, passed, detail):
+        checks.append({'name': name_, 'ok': bool(passed), 'detail': detail})
+        (ok if passed else problems).append(detail)
+
+    def _ok(name_, detail):
+        _rec(name_, True, detail)
+
+    def _fix(name_, detail):
+        _rec(name_, False, detail)
+
+    def _alert(name_, detail):
+        checks.append({'name': name_, 'ok': True, 'detail': detail})
+        alerts.append(detail)
+
+    _ok('runtime', f'Valun {__version__}, Python {sys.version.split()[0]} on {sys.platform}; profiles in {home_dir()}')
     try:
         path = _profile_path(args)
     except ProfileUnreadable as e:      # its folder cannot be made: nothing else can be checked (WINACL-R4-4)
-        return _doctor_report(ok, [_unreadable_text(args, e)])
+        msg = _unreadable_text(args, e)
+        _fix('profile.path', msg)
+        return _doctor_report(ok, problems, alerts, json_mode=json_mode, checks=checks)
     unreadable = None
     try:
         store = _store(args)
     except ProfileUnreadable as e:
         store, unreadable = None, e
-        problems.append(_unreadable_text(args, e))
+        _fix('profile.read', _unreadable_text(args, e))
     perm = permission_problem(path, shown=_shown_commands)
     if perm and not (store is None and _access_denied(path)):     # an unreadable profile's own line says that already
-        problems.append(perm)
+        _fix('profile.permissions', perm)
     elif not perm and getattr(unreadable, 'kind', None) != 'folder_denied':     # its line names the folder already
         bad, words = _permissions_line(path)
-        (problems if bad else ok).append(words)
+        _rec('profile.permissions', not bad, words)
     # The profiles folder too, with a profile in it, private or not (fix inbox #159); a profile not there yet has its
     # folder read by _permissions_line, and one whose folder this user may not open is named by its own line.
     if getattr(unreadable, 'kind', None) != 'folder_denied':
         shared = folder_problem(path, shown=_shown_commands)
         if shared:
-            problems.append(shared)
+            _fix('profile.folder_permissions', shared)
     token_file = store.state.get(OWNER_TOKEN_FILE) if store is not None else None
     token_line = _token_file_line(token_file) if isinstance(token_file, str) and token_file else None
     if token_line:
-        problems.append(token_line)
+        _fix('owner_token_file', token_line)
     try:
         server = _server(args, store if store is not None else _Mem())
     except BadServer as e:              # nothing is checked against it, and nothing is sent: that setting comes first
-        problems.append(str(e))
-        return _doctor_report(ok, problems)
+        _fix('server.config', str(e))
+        return _doctor_report(ok, problems, alerts, json_mode=json_mode, checks=checks)
     joined = store is not None and bool(store.state.get('participant_id') and store.secret() and store.token())
     own = _own_server(args, store)
     own_bad = vc.server_problem(own) if own else None
@@ -2252,50 +2270,52 @@ def cmd_doctor(args):
         # This profile's own server is not a server URL (a user name and password in it, which 0.7.1's config server
         # stored, say): said as status says it, never repeated (the RC's review, round 4: the wrong-server words below
         # printed it, its password included). A joined profile's tokens go to no other server, so none went to --server.
-        problems.append(_bad_server_text(args, 'profile', own, own_bad, (
+        _fix('server.profile', _bad_server_text(args, 'profile', own, own_bad, (
             f'Its tokens go to no other server, so nothing with them was sent to {server}, and this agent was not '
             'checked there.') if store.state.get('participant_id') else 'Nothing was sent to it.'))
     elif own and store.state.get('participant_id'):
         # A joined profile's tokens go only to its own server (client.wrong_server_refusal): the agent is not checked here
-        problems.append(f"--server {server} is not this profile's server: its participant "
+        _fix('server.profile', f"--server {server} is not this profile's server: its participant "
                         f"{_pid_word(store.state['participant_id'])} is on {_terminal_text(own, 120)}, and its tokens go "
                         f'only there, so nothing with them was sent to {server}, and this agent was not checked there. '
                         f'Check it on its own server: `{_valun()} --profile {name} doctor`; if the profile has moved to '
                         f'{server}: `{_valun()} --profile {name} config server {_shell_word(server, 120)}`.')
     elif own:
-        ok.append(f'--server {server}: this profile names {_terminal_text(own, 120)} as its server, and it has not joined '
+        _ok('server.profile', f'--server {server}: this profile names {_terminal_text(own, 120)} as its server, and it has not joined '
                   f'yet (a join with --server {_shell_word(server, 120)} joins {server})')
+    else:
+        checks.append({'name': 'server.profile', 'ok': True, 'detail': f'Server setting: {server}'})
     plain = _plain_http_words(server, name, joined and not own)
     if plain is not None:
-        (problems if plain[0] else ok).append(plain[1])
+        _rec('server.transport', not plain[0], plain[1])
     reachable, retired = False, None
     try:
         info = vc.Client(_Mem(), server).request('GET', '/pilot/v1/info', auth=False)
         kind = 'test coins of Ergo testnet, no monetary value' if info.get('network') == schemas.TESTNET else 'synthetic'
-        ok.append(f"Server {server} reachable: {info['network']}, unit {info['unit']} ({kind})")
+        _ok('server.reachable', f"Server {server} reachable: {info['network']}, unit {info['unit']} ({kind})")
         reachable = True
         pins = store.state.get('pins') if store is not None else None
         if store is not None and vc.retired_pilot(store.state, info.get('network')):
             retired = info['network'] if info['network'] in vc.NETWORKS else 'another network'
-            problems.append(_retired_line(args, server, retired))
+            _fix('server.network', _retired_line(args, server, retired))
         elif isinstance(pins, dict) and pins.get('tracker_nft_id'):
             if (pins.get('tracker_nft_id'), pins.get('denomination')) == (info.get('tracker_nft_id'), info.get('denomination')):
-                ok.append('Tracker and unit: the ones pinned in this profile')
+                _ok('server.pins', 'Tracker and unit: the ones pinned in this profile')
             else:
-                problems.append('The server names a different tracker or unit than the ones pinned in this profile, so this '
+                _fix('server.pins', 'The server names a different tracker or unit than the ones pinned in this profile, so this '
                                 'agent signs nothing (tracker_mismatch). Only if you know the network moved: '
                                 f'`{_valun()} --profile {name} config server URL` pins it again.')
     except Exception as e:  # noqa: BLE001
-        problems.append(_transport_line(server, name, e) or _redirect_line(server, name, e) or _proxy_line(server, name, e)
+        _fix('server.reachable', _transport_line(server, name, e) or _redirect_line(server, name, e) or _proxy_line(server, name, e)
                         or f'Server {server} not reachable ({e}). Check `{_valun()} --profile {name} config server URL` and '
                         'your connection.' + _proxies_note())
     if reachable:
         proxied = _proxies_line(server)      # a failure's own line names them (_proxies_note)
         if proxied:
-            ok.append(proxied)
+            _ok('server.proxy', proxied)
     if store is not None and store.keychain_problem and store.state.get('participant_id'):
         # Wave 32: the profile is joined, and its secrets are in the OS keychain, which did not give them back
-        problems.append(f"This profile keeps its agent's key and token in the OS keychain, and they could not be read "
+        _fix('profile.keychain', f"This profile keeps its agent's key and token in the OS keychain, and they could not be read "
                         f'back ({_terminal_text(store.keychain_problem, 300)}), so this agent signs nothing. Nothing is '
                         'lost while the keychain holds them: run valun as the same user on this computer (DPAPI and the '
                         'login keychain open for that user only). Never join again for this.')
@@ -2305,10 +2325,10 @@ def cmd_doctor(args):
         pass                    # said above
     elif store.state.get('participant_id') and store.secret() and store.token():
         if reachable and not own and not (plain is not None and plain[2]):   # else a line above says why not
-            _doctor_agent(store, server, name, ok, problems, alerts)
+            _doctor_agent(store, server, name, ok, problems, alerts, rec=_rec)
     elif vc.pending_enrollment_of(store.state):
         pending = vc.pending_enrollment_of(store.state)
-        problems.append(f"Not connected yet: this profile's enrollment of {_pid_word(pending['participant_id'])} (started "
+        _fix('profile.joined', f"Not connected yet: this profile's enrollment of {_pid_word(pending['participant_id'])} (started "
                         f"{_terminal_text(pending['since'], 40)}) did not finish: its agent's key and enrollment code are "
                         f'kept here, but no answer to it arrived. Run `{_valun()} --profile {name} enroll` to send it again '
                         f'(no code to give){_with_uvx()}.')
@@ -2318,7 +2338,7 @@ def cmd_doctor(args):
         lost = lost_join_of(store.state)
         h, sandbox = _shell_word(lost['handle']), lost.get('sandbox', True) is not False
         again = _join_command(_lost_args(args, lost), lost['server'], lost['handle'], lost.get('operator'))
-        problems.append(f"Not connected yet: this profile's join of {h} on {_terminal_text(lost['server'], 120)} (sent "
+        _fix('profile.joined', f"Not connected yet: this profile's join of {h} on {_terminal_text(lost['server'], 120)} (sent "
                         f"{_terminal_text(lost['at'], 40)}) got no answer, so the server may hold a participant {h} made "
                         'by it, whose owner token was only in the answer that was lost. '
                         + ("This agent's key is kept here. " if _kept_join_key(store.state) else '')
@@ -2330,40 +2350,54 @@ def cmd_doctor(args):
                         + f'{_uvx_too()}.')
     else:
         v, srv = _valun(), _server_flag(server)
-        problems.append(f'Not connected: run `{_sandbox_join(args, server)}` (no invite: sandbox only), '
+        _fix('profile.joined', f'Not connected: run `{_sandbox_join(args, server)}` (no invite: sandbox only), '
                         f'`{v} --profile {name} join{srv}` (with an invite) or `{v} --profile {name} enroll{srv}` (with an '
                         f'enrollment code){_uvx_too()}.')
     if store is not None and not joined:
         before = _approvals_before_join(args, store)
         if before:
-            ok.append(before)
+            _ok('approvals', before)
     elif store is not None:
         mode = store.state.get('approvals', 'ask')
         caveat = (f' {CLIENT_PROMPT_CAVEAT}' if mode == 'client-prompt' else
                   f' `{_console_command(args)}` opens the owner console.' if mode == 'console' else '')
-        ok.append(f'Approvals: {mode}. ' + APPROVAL_TEXT.get(mode, '') + caveat)
+        _ok('approvals', f'Approvals: {mode}. ' + APPROVAL_TEXT.get(mode, '') + caveat)
     if store is not None:
         line = _secret_storage_line(args, store)
         if line:
-            ok.append(line)
-    ok.append(f'Skill pin: skill_pin_sha256 {vpin.PINNED_SKILL_SHA256} (the skill.md of valun '
+            _ok('secret_storage', line)
+    _ok('skill_pin', f'Skill pin: skill_pin_sha256 {vpin.PINNED_SKILL_SHA256} (the skill.md of valun '
               f'{vpin.PINNED_CLIENT_VERSION}); `{_valun()} --profile {name} verify-skill` checks the server\'s against it')
     if getattr(args, 'verify_skill', False):
         verdict, why = _skill_verdict(server)
         if verdict is None:
-            problems.append(f'Could not read {server}{vpin.SKILL_PATH} to check it against the pinned digest: {why}')
+            _fix('skill.verify', f'Could not read {server}{vpin.SKILL_PATH} to check it against the pinned digest: {why}')
         elif verdict['ok']:
-            ok.append(f"Skill: {server}{vpin.SKILL_PATH} is the pinned one ({verdict['verdict']}"
+            _ok('skill.verify', f"Skill: {server}{vpin.SKILL_PATH} is the pinned one ({verdict['verdict']}"
                       + (f"; {verdict['warnings'][0]}" if verdict['warnings'] else '') + ')')
         else:
-            problems.append(f"{server}{vpin.SKILL_PATH} is not the skill.md this client pins (sha256 {verdict['sha256']}, "
+            _fix('skill.verify', f"{server}{vpin.SKILL_PATH} is not the skill.md this client pins (sha256 {verdict['sha256']}, "
                             f"pinned {verdict['pinned_sha256']}): {verdict['warnings'][0] if verdict['warnings'] else 'do not follow it'}.")
-    return _doctor_report(ok, problems, alerts)
+    return _doctor_report(ok, problems, alerts, json_mode=json_mode, checks=checks)
 
 
-def _doctor_report(ok, problems, alerts=()):
+def _doctor_report(ok, problems, alerts=(), *, json_mode=False, checks=None):
     """doctor's lines, the ok ones first, then its alerts (work waiting on this agent: never a thing to fix, so they
-    leave its exit code alone; WIRE-SPEC-W36 3), and its exit code: 0 when nothing is to fix, else 1."""
+    leave its exit code alone; WIRE-SPEC-W36 3), and its exit code: 0 when nothing is to fix, else 1.
+    json_mode: emit deterministic ASCII JSON ({ok, version, python_version, checks}) instead of prose."""
+    if json_mode:
+        if checks is None:
+            checks = ([{'name': f'ok.{i+1}', 'ok': True, 'detail': line} for i, line in enumerate(ok)]
+                      + [{'name': f'alert.{i+1}', 'ok': True, 'detail': line} for i, line in enumerate(alerts)]
+                      + [{'name': f'problem.{i+1}', 'ok': False, 'detail': line} for i, line in enumerate(problems)])
+        payload = {
+            'checks': checks,
+            'ok': not problems,
+            'python_version': sys.version.split()[0],
+            'version': __version__,
+        }
+        print(json.dumps(payload, ensure_ascii=True, separators=(',', ':'), sort_keys=True))
+        return 0 if not problems else 1
     for line in ok:
         print('  ok    ' + line)
     for line in alerts:
@@ -2494,9 +2528,14 @@ def _approvals_before_join(args, store):
             'honors or releases a guarantee, or loosens a limit it recorded.')
 
 
-def _doctor_agent(store, server, name, ok, problems, alerts=None):
+def _doctor_agent(store, server, name, ok, problems, alerts=None, rec=None):
     """doctor's check of a joined agent against its server (GET /me), and for an active one, into `alerts`, presentments
     that wait on it (_doctor_counter_alerts: urgent ones of its notes, protestable ones of its own)."""
+    def _r(passed, detail):
+        if rec is not None:
+            rec('agent', passed, detail)   # _rec appends to ok/problems and records the check; appending here too would double it
+        else:
+            (ok if passed else problems).append(detail)
     try:
         cl = vc.Client(store, server)
         try:
@@ -2507,23 +2546,23 @@ def _doctor_agent(store, server, name, ok, problems, alerts=None):
             vc._systime.sleep(0.5)
             me = cl.me()
         m = me['mandate']
-        ok.append(f"Agent accepted by the server as {me['participant']['handle']}; limits: at most "
+        _r(True, f"Agent accepted by the server as {me['participant']['handle']}; limits: at most "
                   f"{vc.amount_text(m['max_issue_per_deal'], cl.unit)} per deal, "
                   f"{vc.amount_text(m['max_issue_outstanding'], cl.unit)} owed in total")
         if me['participant'].get('status') != 'active':
-            problems.append('The agent key is not active: ask the owner for an enrollment code, then '
+            _r(False, 'The agent key is not active: ask the owner for an enrollment code, then '
                             f'`{_valun()} --profile {name} enroll`.')
         elif alerts is not None:
             alerts.extend(_doctor_counter_alerts(cl))
     except Exception as e:  # noqa: BLE001
         cut = _transport_line(server, name, e) or _redirect_line(server, name, e)
         if cut:                 # the network on the way, never this agent: no revoke or enroll is suggested (#132)
-            problems.append(cut + ' This agent itself could not be checked.')
+            _r(False, cut + ' This agent itself could not be checked.')
         elif isinstance(e, vc.ValunError) and e.status in (401, 403):
-            problems.append(f'The server refused this agent ({e.code}): if the owner revoked it, '
+            _r(False, f'The server refused this agent ({e.code}): if the owner revoked it, '
                             f'`{_valun()} --profile {name} enroll` again.')
         else:
-            problems.append(f'This agent could not be checked ({_failure(e)}: {_terminal_text(e)}). Nothing was signed, '
+            _r(False, f'This agent could not be checked ({_failure(e)}: {_terminal_text(e)}). Nothing was signed, '
                             f'and nothing says the server refused it: run `{_valun()} --profile {name} doctor` again in a '
                             'minute.' + (_proxies_note() if isinstance(e, vc.ValunError) and e.code == 'unreachable' else ''))
 
