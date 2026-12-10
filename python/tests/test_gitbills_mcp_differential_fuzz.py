@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / 'python' / 'src'))
 from valun import gitbills_mcp as m
 
 SEED = 20261203
-TOTAL_CASES = int(os.environ.get('VALUN_FUZZ_CASES', '10000'))
+TOTAL_CASES = int(os.environ.get('VALUN_FUZZ_CASES', '50000'))
 PARITY_CASES = 500
 BASE = 'https://gitbills.com'
 NOW_MS = 1_764_331_201_000
