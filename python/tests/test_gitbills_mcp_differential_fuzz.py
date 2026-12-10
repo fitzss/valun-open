@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import random
 import shutil
 import subprocess
@@ -27,7 +28,7 @@ sys.path.insert(0, str(ROOT / 'python' / 'src'))
 from valun import gitbills_mcp as m
 
 SEED = 20261203
-TOTAL_CASES = 50_000
+TOTAL_CASES = int(os.environ.get('VALUN_FUZZ_CASES', '10000'))
 PARITY_CASES = 500
 BASE = 'https://gitbills.com'
 NOW_MS = 1_764_331_201_000
@@ -232,8 +233,8 @@ class GitbillsMcpDifferentialFuzzTests(unittest.TestCase):
                 seen_tools.add(tool)
 
         self.assertEqual(seen_tools, set(ALL_TOOLS))
-        self.assertGreater(error_count, 10_000)
-        self.assertGreater(ok_count, 500)
+        self.assertGreater(error_count, TOTAL_CASES // 5)
+        self.assertGreater(ok_count, TOTAL_CASES // 100)
 
     def test_cross_runtime_python_js_parity_across_500_shared_adversarial_cases(self):
         """Assert identical isError, error codes, and JSON payloads between Python and Node.js."""

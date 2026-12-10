@@ -131,12 +131,12 @@ test('JS and Python gitbills_mcp agree byte-for-byte on 100 shared SSRF/envelope
     '    def close(self): self._b.close()',
     '    def __enter__(self): return self',
     '    def __exit__(self, *a): self.close()',
-    'cases = json.loads(sys.stdin.read())',
+    'cases = json.loads(sys.stdin.buffer.read().decode("utf-8"))',
     'out = []',
     'for c in cases:',
     '    r = m.dispatch_gitbills_mcp_tool(c["tool"], c["args"], base_url=c["baseUrl"], now_ms=1764331201000, opener=lambda req, timeout=10, c=c: R(c["raw"].encode(), c["status"], req.full_url))',
     '    out.append({"isError": r["isError"], "error": r["structuredContent"].get("error"), "text": r["content"][0]["text"]})',
-    'sys.stdout.write(json.dumps(out, ensure_ascii=False))',
+    'sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8"))',
   ].join('\n');
   const pyOut = JSON.parse(execFileSync((process.platform === 'win32' ? 'python' : 'python3'), ['-B', '-c', pyCode], { input: JSON.stringify(cases), encoding: 'utf8' }));
   for (let i = 0; i < cases.length; i += 1) {
