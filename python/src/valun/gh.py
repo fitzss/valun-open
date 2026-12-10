@@ -396,6 +396,124 @@ def render_pr_gate_markdown(verdict_report, client_pin=CLIENT_PIN):
     return _footer(lines)
 
 
+# ---------- bounty-comment parser (#17): the inverse of the renderers above ----------
+# Word boundaries on both ends: a 17+ hex run is a malformed lookalike, not
+# a valid id followed by junk (the loose scan below catches it), and a
+# prefix glued inside a larger word (xvb_…) is not an id in this comment.
+_BILL_ID_TOKEN_RE = re.compile(r'\bvb_[0-9a-f]{16}(?![0-9A-Za-z])')
+_DEAL_ID_TOKEN_RE = re.compile(r'\bvd_[0-9a-f]{16}(?![0-9A-Za-z])')
+_COUNTER_ID_TOKEN_RE = re.compile(r'\bvctr_[0-9a-f]{16}(?![0-9A-Za-z])')
+# Malformed lookalikes: the prefix is right but the hex is not (uppercase,
+# short, long, or non-hex) — found so they refuse as 'malformed' instead of
+# silently reading as "no id". Bare template placeholders (`vb_<16 hex
+# digits>`, `YOUR-HANDLE`) carry no hex run and never match.
+# No leading \b here (unlike the strict tokens): a prefix glued inside a
+# larger word (`xvb_…`) is a lookalike we refuse, never an id we accept.
+_BILL_ID_LOOSE_RE = re.compile(r'vb_[0-9A-Za-z]+')
+_DEAL_ID_LOOSE_RE = re.compile(r'vd_[0-9A-Za-z]+')
+_COUNTER_ID_LOOSE_RE = re.compile(r'vctr_[0-9A-Za-z]+')
+_ISSUE_REF_RE = re.compile(r'([A-Za-z0-9_.-]{1,39})/([A-Za-z0-9_.-]{1,100})#([1-9][0-9]{0,9})')
+_KIND_HEADS = (
+    ('bounty_bill', '## Bounty bill for '),
+    ('award_receipt', '## Bounty awarded to '),
+    ('pr_gate', '## Valun PR gate:'),
+    ('claim_payout', '## Valun bounty payout for '),
+)
+
+
+def _scan_one_id(text, token_re, loose_re, first_ok=False):
+    """(value, state): state is 'ok' | 'absent' | 'malformed' | 'ambiguous'.
+
+    first_ok (claim_payout deal_id): the renderer legitimately prints two
+    different deal ids (escrow `**Funded by:** deal …` then
+    `**Payout deal:** …`). The FIRST in text order is the funded-by escrow
+    deal — deterministic in both clients, never a guess between equals.
+    """
+    found = [m.group(0) for m in token_re.finditer(text)]
+    # A malformed lookalike refuses even beside a valid id: a comment that
+    # prints one good bill id and one broken one is never silently read as
+    # the good half. Loose matches covered by a strict match are the valid
+    # id itself; template placeholders (`vb_<16 hex digits>`) are not ids.
+    covered = {m.span() for m in token_re.finditer(text)}
+    for m in loose_re.finditer(text):
+        if m.span() in covered or m.group(0).startswith(('vb_<', 'vd_<', 'vctr_<')):
+            continue
+        return None, 'malformed'
+    if first_ok and found:
+        return found[0], 'ok'
+    valid = set(found)
+    if len(valid) > 1:
+        return None, 'ambiguous'
+    if valid:
+        return next(iter(valid)), 'ok'
+    return None, 'absent'
+
+
+def parse_bounty_comment(text):
+    """Parse a Valun bot/maintainer bounty comment back into its identifiers.
+
+    Pure and offline: scans at most COMMENT_MAX characters; refuses rather
+    than truncates. The inverse of render_bounty_bill_markdown /
+    render_award_receipt_markdown / render_claim_payout_markdown /
+    render_pr_gate_markdown — js/src/gh.js parseBountyComment answers
+    byte-for-byte the same (spec/vectors/gh-bounty-comment.json).
+
+    Returns {ok, code, kind, bill_id, deal_id, counter_id, repo, issue}:
+      ok     True only for a well-formed single-kind comment
+      code   None when ok, else 'not_text' | 'too_long' |
+             'not_valun_comment' | 'malformed' | 'ambiguous'
+      kind   'bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | None
+      *_id   validated vb_/vd_/vctr_ + 16 lowercase hex, else None
+      repo   validated owner/name, issue int 1..10_000_000, else None
+
+    Two different valid ids of one kind -> 'ambiguous' (never guessed);
+    a valid kind heading with a malformed id lookalike -> 'malformed'.
+    """
+    out = {'ok': False, 'code': None, 'kind': None, 'bill_id': None,
+           'deal_id': None, 'counter_id': None, 'repo': None, 'issue': None}
+    if not isinstance(text, str):
+        out['code'] = 'not_text'
+        return out
+    if len(text) > COMMENT_MAX:
+        out['code'] = 'too_long'
+        return out
+    kinds = [k for k, head in _KIND_HEADS if head in text]
+    if not kinds:
+        out['code'] = 'not_valun_comment'
+        return out
+    if len(kinds) > 1:
+        # Two different kind headings in one comment: never guess which
+        # comment this is (a valid renderer output carries exactly one).
+        out['code'] = 'ambiguous'
+        return out
+    kind = kinds[0]
+    out['kind'] = kind
+
+    bill_id, bill_state = _scan_one_id(text, _BILL_ID_TOKEN_RE, _BILL_ID_LOOSE_RE)
+    deal_id, deal_state = _scan_one_id(
+        text, _DEAL_ID_TOKEN_RE, _DEAL_ID_LOOSE_RE, first_ok=(kind == 'claim_payout'))
+    counter_id, counter_state = _scan_one_id(text, _COUNTER_ID_TOKEN_RE, _COUNTER_ID_LOOSE_RE)
+    states = (bill_state, deal_state, counter_state)
+    if 'ambiguous' in states:
+        out['code'] = 'ambiguous'
+        return out
+    if 'malformed' in states:
+        out['code'] = 'malformed'
+        return out
+
+    ref = _ISSUE_REF_RE.search(text)
+    repo = f'{ref.group(1)}/{ref.group(2)}' if ref else None
+    issue = int(ref.group(3)) if ref else None
+    if repo is not None and (not vpr.repo_ok(repo) or not 1 <= issue <= 10_000_000):
+        out['code'] = 'malformed'
+        return out
+
+    out.update(ok=True, bill_id=bill_id, deal_id=deal_id,
+               counter_id=counter_id, repo=repo, issue=issue)
+    return out
+
+
+
 # ---------- the GitHub REST API ----------
 def resolve_token(token=None, env=None):
     """The GitHub token to send: `token`, else GITHUB_TOKEN, else GH_TOKEN (blank ones skipped), or None. GitHubError

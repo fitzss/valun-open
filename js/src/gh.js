@@ -575,6 +575,73 @@ export function renderPrGateMarkdown(verdictReport, clientPin = CLIENT_PIN) {
   return footer(lines);
 }
 
+// ---------- bounty-comment parser (#17): the inverse of the renderers above ----------
+const BILL_ID_TOKEN_RE = /\bvb_[0-9a-f]{16}(?![0-9A-Za-z])/g;
+const DEAL_ID_TOKEN_RE = /\bvd_[0-9a-f]{16}(?![0-9A-Za-z])/g;
+const COUNTER_ID_TOKEN_RE = /\bvctr_[0-9a-f]{16}(?![0-9A-Za-z])/g;
+const BILL_ID_LOOSE_RE = /vb_[0-9A-Za-z]+/g;
+const DEAL_ID_LOOSE_RE = /vd_[0-9A-Za-z]+/g;
+const COUNTER_ID_LOOSE_RE = /vctr_[0-9A-Za-z]+/g;
+const ISSUE_REF_RE = /([A-Za-z0-9_.-]{1,39})\/([A-Za-z0-9_.-]{1,100})#([1-9][0-9]{0,9})/;
+const KIND_HEADS = Object.freeze([
+  ['bounty_bill', '## Bounty bill for '],
+  ['award_receipt', '## Bounty awarded to '],
+  ['pr_gate', '## Valun PR gate:'],
+  ['claim_payout', '## Valun bounty payout for '],
+]);
+
+function scanOneId(text, tokenRe, looseRe, firstOk = false) {
+  const strict = [...text.matchAll(tokenRe)].map(m => [m[0], m.index]);
+  const found = strict.map(([id]) => id);
+  // A malformed lookalike refuses even beside a valid id (see gh.py): loose
+  // matches covered by a strict match are the valid id itself; template
+  // placeholders (`vb_<16 hex digits>`) are not ids.
+  const covered = new Set(strict.map(([, i]) => i));
+  for (const m of text.matchAll(looseRe)) {
+    if (covered.has(m.index)) continue;
+    if (m[0].startsWith('vb_<') || m[0].startsWith('vd_<') || m[0].startsWith('vctr_<')) continue;
+    return [null, 'malformed'];
+  }
+  // claim_payout prints escrow deal then payout deal: first in text wins.
+  if (firstOk && found.length) return [found[0], 'ok'];
+  const valid = new Set(found);
+  if (valid.size > 1) return [null, 'ambiguous'];
+  if (valid.size === 1) return [[...valid][0], 'ok'];
+  return [null, 'absent'];
+}
+
+/**
+ * Parse a Valun bot/maintainer bounty comment back into its identifiers (the Python
+ * parse_bounty_comment, key for key): pure, offline, at most COMMENT_MAX characters.
+ * Returns {ok, code, kind, bill_id, deal_id, counter_id, repo, issue}.
+ */
+export function parseBountyComment(text) {
+  const out = {ok: false, code: null, kind: null, bill_id: null, deal_id: null,
+    counter_id: null, repo: null, issue: null};
+  if (typeof text !== 'string') { out.code = 'not_text'; return out; }
+  if (text.length > COMMENT_MAX) { out.code = 'too_long'; return out; }
+  const found = KIND_HEADS.filter(([, head]) => text.includes(head));
+  if (!found.length) { out.code = 'not_valun_comment'; return out; }
+  if (found.length > 1) { out.code = 'ambiguous'; return out; }
+  out.kind = found[0][0];
+  const [billId, billState] = scanOneId(text, BILL_ID_TOKEN_RE, BILL_ID_LOOSE_RE);
+  const [dealId, dealState] = scanOneId(text, DEAL_ID_TOKEN_RE, DEAL_ID_LOOSE_RE, out.kind === 'claim_payout');
+  const [counterId, counterState] = scanOneId(text, COUNTER_ID_TOKEN_RE, COUNTER_ID_LOOSE_RE);
+  const states = [billState, dealState, counterState];
+  if (states.includes('ambiguous')) { out.code = 'ambiguous'; return out; }
+  if (states.includes('malformed')) { out.code = 'malformed'; return out; }
+  const ref = ISSUE_REF_RE.exec(text);
+  const repo = ref ? `${ref[1]}/${ref[2]}` : null;
+  const issue = ref ? Number(ref[3]) : null;
+  if (repo !== null && (!repoOk(repo) || !(issue >= 1 && issue <= 10_000_000))) {
+    out.code = 'malformed';
+    return out;
+  }
+  Object.assign(out, {ok: true, bill_id: billId, deal_id: dealId,
+    counter_id: counterId, repo, issue});
+  return out;
+}
+
 // ---------- the GitHub REST API ----------
 /** The GitHub token to send: `token`, else GITHUB_TOKEN, else GH_TOKEN (blank ones skipped), or null (the Python resolve_token). */
 export function resolveToken(token = null, env = undefined) {
@@ -1197,6 +1264,7 @@ export const parse_bond_marker = parseBondMarker;
 export const render_bounty_bill_markdown = renderBountyBillMarkdown;
 export const render_award_receipt_markdown = renderAwardReceiptMarkdown;
 export const render_pr_gate_markdown = renderPrGateMarkdown;
+export const parse_bounty_comment = parseBountyComment;
 export const evaluate_pr_gate = evaluatePrGate;
 export const find_verified_author_claim = findVerifiedAuthorClaim;
 export const render_claim_payout_markdown = renderClaimPayoutMarkdown;

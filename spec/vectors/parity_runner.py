@@ -133,6 +133,7 @@ KINDS = {
     'bounty_markdown': lambda a: {'markdown': vgh.render_bounty_bill_markdown(a['view'], a.get('url'))},
     'award_markdown': lambda a: {'markdown': vgh.render_award_receipt_markdown(a['view'], a.get('url'))},
     'gate_markdown': lambda a: {'markdown': vgh.render_pr_gate_markdown(a['report'])},
+    'bounty_comment_parse': lambda a: vgh.parse_bounty_comment(a['text']),
     'gate': _gate,
     'md_code': lambda a: {'text': vgh.md_code(a['text'], a.get('limit', 300))},
 }

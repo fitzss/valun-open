@@ -110,6 +110,7 @@ const KINDS = {
   bounty_markdown: a => ({markdown: gh.renderBountyBillMarkdown(a.view, a.url ?? null)}),
   award_markdown: a => ({markdown: gh.renderAwardReceiptMarkdown(a.view, a.url ?? null)}),
   gate_markdown: a => ({markdown: gh.renderPrGateMarkdown(a.report)}),
+  bounty_comment_parse: a => gh.parseBountyComment(a.text),
   gate,
   // A null limit reaches the client (TypeError there, as in Python); only a missing limit defaults to 300.
   md_code: a => ({text: gh.mdCode(a.text, a.limit === undefined ? 300 : a.limit)}),

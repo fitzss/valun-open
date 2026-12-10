@@ -3631,6 +3631,8 @@ export namespace gh {
   function renderBountyBillMarkdown(billView: unknown, billUrl: string | null, clientPin?: string): string;
   function renderAwardReceiptMarkdown(billView: unknown, billUrl: string | null, clientPin?: string): string;
   function renderPrGateMarkdown(verdictReport: unknown, clientPin?: string): string;
+  function parseBountyComment(text: unknown): BountyCommentParse;
+  const parse_bounty_comment: typeof parseBountyComment;
   function evaluatePrGate(prData: unknown, bondCheckFn?: BondCheck | null, allowedAssociations?: readonly string[], minBond?: number | null): Promise<PrGateReport>;
   const parse_claim_marker: typeof parseClaimMarker;
   const parse_bond_marker: typeof parseBondMarker;
@@ -3682,6 +3684,18 @@ export function parseBondMarker(text: unknown): BondMarker;
 export function evaluatePrGate(prData: unknown, bondCheckFn?: BondCheck | null, allowedAssociations?: readonly string[], minBond?: number | null): Promise<PrGateReport>;
 export function findVerifiedAuthorClaim(ghClient: GitHubIssueReader, repo: string, number: number, githubAuthor: string): Promise<VerifiedAuthorClaim>;
 export function renderClaimPayoutMarkdown(report: ClaimPayoutReport | unknown, clientPin?: string): string;
+/** #17: parse a rendered bounty comment back into {ok, code, kind, bill_id, deal_id, counter_id, repo, issue}. */
+export interface BountyCommentParse {
+  ok: boolean;
+  code: 'not_text' | 'too_long' | 'not_valun_comment' | 'malformed' | 'ambiguous' | null;
+  kind: 'bounty_bill' | 'award_receipt' | 'claim_payout' | 'pr_gate' | null;
+  bill_id: string | null;
+  deal_id: string | null;
+  counter_id: string | null;
+  repo: string | null;
+  issue: number | null;
+}
+export function parseBountyComment(text: unknown): BountyCommentParse;
 // Wave 38 (valun 0.8.26)
 export const GH_INIT_PROTOCOL: 'valun-gh-init/1';
 export const GH_INIT_WORKFLOW_PATH: '.github/workflows/valun-pr-gate.yml';
