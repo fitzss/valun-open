@@ -28,6 +28,7 @@ import {randomBytes as defaultRandomBytes} from './random.js';
 import * as records from './records.js';
 import * as ergo from './ergo.js';
 import {monitor as monitorOwnAnchors} from './anchor_monitor.js';
+import {decodeBolt11, Bolt11Error} from './bolt11.js';
 
 /** Phase-one tab receipts acknowledge external satisfaction; they never retire tracker notes. */
 export const TAB_PROTOCOL = 'valun-tab-statement/1';
@@ -2708,6 +2709,16 @@ export class Client {
         fail('invalid_proof', 'payment_hash and preimage must both be 64 lowercase hex characters');
       }
       if (sha256Hex(hexToBytes(proof.preimage)) !== proof.payment_hash) fail('invalid_preimage', 'sha256(preimage) does not match payment_hash');
+    }
+    if (Object.hasOwn(proof, 'bolt11')) {
+      if (typeof proof.bolt11 !== 'string') fail('invalid_proof', 'bolt11 must be a string');
+      let inv;
+      try { inv = decodeBolt11(proof.bolt11); }
+      catch (e) { if (e instanceof Bolt11Error) fail('invalid_bolt11', `${e.code}: ${e.message}`); throw e; }
+      if (Object.hasOwn(proof, 'payment_hash') && proof.payment_hash !== inv.payment_hash)
+        fail('bolt11_payment_hash_mismatch', 'the invoice payment_hash does not match the supplied payment_hash');
+      if (Object.hasOwn(proof, 'preimage') && sha256Hex(hexToBytes(proof.preimage)) !== inv.payment_hash)
+        fail('bolt11_preimage_mismatch', 'sha256(preimage) does not match the invoice payment_hash');
     }
     const now = this.#now();
     timestamp ??= new Date(now).toISOString();
