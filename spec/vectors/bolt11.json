@@ -1,0 +1,308 @@
+{
+ "protocol": "valun-spec-vectors/bolt11",
+ "issue": "#75",
+ "record": {
+  "matching": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+  "mismatching": "lnbc2500u1p39jqyqpp5f5frxtrlznx6473tv9a4plhvwjf9qqq2346kvtrjezf3xaqhdl9qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzu3xzq",
+  "other_preimage": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "other_payment_hash": "4d12332c7f14cdaafa2b617b50feec749250000a8d75662c72c8931374176fca"
+ },
+ "note": "BOLT11/Bech32 p-tag payment_hash decoder & verifier (#75). decode: golden + fail-closed errors. verify: receipt (minus receipt_sha256, which is per-language) + typed errors. payment_hash is sha256(preimage).",
+ "preimage": "1212121212121212121212121212121212121212121212121212121212121212",
+ "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+ "decode": [
+  {
+   "name": "lnbc_2500u_with_timestamp",
+   "invoice": "lnbc2500u1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqeajnja",
+   "expect": {
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "lnbc_no_amount",
+   "invoice": "lnbc1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq77yv3n",
+   "expect": {
+    "network": "lnbc",
+    "amount_msat": null,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "lntb_10n",
+   "invoice": "lntb10n1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq3eznef",
+   "expect": {
+    "network": "lntb",
+    "amount_msat": 1000,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "lnbcrt_11p",
+   "invoice": "lnbcrt11p1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq0t9qxj",
+   "expect": {
+    "network": "lnbcrt",
+    "amount_msat": null,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "lnbc_1m",
+   "invoice": "lnbc1m1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyukzqg",
+   "expect": {
+    "network": "lnbc",
+    "amount_msat": 100000000,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "lnbc_1_satoshi",
+   "invoice": "lnbc11p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp7ds8c",
+   "expect": {
+    "network": "lnbc",
+    "amount_msat": 100000000000,
+    "timestamp": 1650000000,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "no_timestamp",
+   "invoice": "lnbc1pp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqs26wdn",
+   "expect": {
+    "network": "lnbc",
+    "amount_msat": null,
+    "timestamp": null,
+    "payment_hash": "4242424242424242424242424242424242424242424242424242424242424242"
+   }
+  },
+  {
+   "name": "unknown_network",
+   "invoice": "lnzz1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq86f3kk",
+   "expect_error": "unknown_network"
+  },
+  {
+   "name": "missing_p_tag",
+   "invoice": "lnbc1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq6u0eyc",
+   "expect_error": "missing_p_tag"
+  },
+  {
+   "name": "duplicate_p_tag",
+   "invoice": "lnbc1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqdewyul",
+   "expect_error": "duplicate_p_tag"
+  },
+  {
+   "name": "bad_p_tag_length",
+   "invoice": "lnbc1p39jqyqppjgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqxzaz8t",
+   "expect_error": "bad_p_tag_length"
+  },
+  {
+   "name": "too_short",
+   "invoice": "lnbc1pp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpq8cg0lr",
+   "expect_error": "too_short"
+  },
+  {
+   "name": "bad_checksum",
+   "invoice": "lnbc1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq77yv3q",
+   "expect_error": "invalid_bech32"
+  }
+ ],
+ "verify": [
+  {
+   "name": "verified_preimage",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "1212121212121212121212121212121212121212121212121212121212121212",
+   "expect": {
+    "rail": "lightning",
+    "status": "verified",
+    "settlement_verified": true,
+    "failures": [],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "verified_payment_hash",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+   "expect": {
+    "rail": "lightning",
+    "status": "verified",
+    "settlement_verified": true,
+    "failures": [],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": null,
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "verified_both_and_sats",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "1212121212121212121212121212121212121212121212121212121212121212",
+   "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+   "sats": 250000,
+   "ref_id": "ref-1",
+   "commitment": "abababababababababababababababababababababababababababababababab",
+   "expect": {
+    "rail": "lightning",
+    "status": "verified",
+    "settlement_verified": true,
+    "failures": [],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "ref_id": "ref-1",
+    "commitment": "abababababababababababababababababababababababababababababababab"
+   }
+  },
+  {
+   "name": "preimage_mismatch",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+   "expect": {
+    "rail": "lightning",
+    "status": "failed",
+    "settlement_verified": false,
+    "failures": [
+     "preimage_mismatch"
+    ],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": "7969ec0fcb8b648dfde24b1d0ae24568d398dcc3a83b80a850f973238cdfd3d9",
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "payment_hash_mismatch",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "payment_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "expect": {
+    "rail": "lightning",
+    "status": "failed",
+    "settlement_verified": false,
+    "failures": [
+     "payment_hash_mismatch"
+    ],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": null,
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "amount_mismatch",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "1212121212121212121212121212121212121212121212121212121212121212",
+   "sats": 999,
+   "expect": {
+    "rail": "lightning",
+    "status": "failed",
+    "settlement_verified": false,
+    "failures": [
+     "amount_mismatch"
+    ],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "preimage_and_payment_hash_mismatch",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+   "payment_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "expect": {
+    "rail": "lightning",
+    "status": "failed",
+    "settlement_verified": false,
+    "failures": [
+     "payment_hash_mismatch",
+     "preimage_mismatch"
+    ],
+    "network": "lnbc",
+    "amount_msat": 250000000,
+    "timestamp": 1650000000,
+    "payment_hash": "b6acca81a0939a856c35e4c4188e95b91731aab1d4629a4cee79dd09ded4fc94",
+    "sha256_preimage": "7969ec0fcb8b648dfde24b1d0ae24568d398dcc3a83b80a850f973238cdfd3d9",
+    "ref_id": null,
+    "commitment": null
+   }
+  },
+  {
+   "name": "invalid_preimage",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "12121212121212121212121212121212121212121212121212121212121212",
+   "expect_error": "invalid_preimage"
+  },
+  {
+   "name": "invalid_payment_hash",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "payment_hash": "12121212121212121212121212121212121212121212121212121212121212",
+   "expect_error": "invalid_payment_hash"
+  },
+  {
+   "name": "invalid_sats",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "preimage": "1212121212121212121212121212121212121212121212121212121212121212",
+   "sats": -1,
+   "expect_error": "invalid_sats"
+  },
+  {
+   "name": "invalid_commitment",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "commitment": "12121212121212121212121212121212121212121212121212121212121212",
+   "expect_error": "invalid_commitment"
+  },
+  {
+   "name": "invalid_ref_id",
+   "invoice": "lnbc2500u1p39jqyqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqp2sj4p",
+   "ref_id": 123,
+   "expect_error": "invalid_ref_id"
+  },
+  {
+   "name": "invalid_invoice_bad_bech32",
+   "invoice": "lnbc1p39jqyqpp5gfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpyysjzgfpqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq77yv3q",
+   "expect": {
+    "rail": "lightning",
+    "status": "failed",
+    "settlement_verified": false,
+    "failures": [
+     "invalid_bech32"
+    ],
+    "network": null,
+    "amount_msat": null,
+    "timestamp": null,
+    "payment_hash": null,
+    "sha256_preimage": null,
+    "ref_id": null,
+    "commitment": null
+   }
+  }
+ ]
+}

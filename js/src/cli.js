@@ -25,6 +25,7 @@ import {createTabChallenge, withValunTab, TabClient, signTabVoucher, encodeTabHe
 import {COOP_CAPABILITIES, OFF_PEAK_WINDOWS, matchCoopCycles} from './coop.js';
 import {dispatchFlagshipMcpTool, fetchHousesScorecard, HousesScorecardError} from './flagship_mcp.js';
 import {buildZcashZip321Uri, parseZcashZip321Uri, verifyZcashShieldedSettlement} from './zcash.js';
+import {verifyBolt11Settlement, Bolt11Error} from './bolt11.js';
 import {CURATED_VALUN_MICROTASKS, evaluateReputationTier, simulateMicrotaskEconomy, gradeMicrotaskSubmission, evaluateMicrotaskPrGate, renderMicrotaskGateWorkflow, buildRepoMicrotaskStarter} from './microtask.js';
 import {signEndorsementHop, endorseHopDigest, signPrOutcome, prOutcomeDigest, HOUSES_DEFAULT_SERVER, housesServerOrigin, underwriterBadgeMarkdown, formatScorecardSummary} from './endorse.js';
 import {evaluateUnifiedPrGate, renderUnifiedGateWorkflow, renderUnifiedGateActionWorkflow, gateReadmeBadgeMarkdown, cleanVouchFilePath, parseGitConfigOriginUrl, parseGithubRemoteUrl, gateActionReleasePin, gateActionReleaseOf, VOUCH_TD_MAX_BYTES} from './gate.js';
@@ -2409,8 +2410,31 @@ export async function runCli(argv, {client, out = console.log, err = console.err
     if ((positional[0] === 'zcash' && positional[1] === 'verify' && positional.length === 2)
       || (positional[0] === 'verify-settlement' && positional.length === 1)) {
       errorExitCode = 2;
+      if (positional[0] === 'verify-settlement' && opts['--rail'] === 'lightning') {
+        if (!opts['--bolt11']) throw new Error('verify-settlement --rail lightning requires --bolt11 <INV>');
+        let res;
+        try {
+          res = verifyBolt11Settlement(opts['--bolt11'], {
+            preimage: opts['--preimage'] ?? null,
+            sats: opts['--sats'] === undefined ? null : Number(opts['--sats']),
+            ref_id: opts['--ref-id'] ?? null,
+            commitment: opts['--commitment'] ?? null,
+          });
+        } catch (e) {
+          if (e instanceof Bolt11Error) throw new Error(`${e.code}: ${e.message}`);
+          throw e;
+        }
+        if (opts['--json']) out(JSON.stringify(res));
+        else {
+          out(`Lightning Settlement Verify (${res.rail}): ${res.status} (settlement_verified=${res.settlement_verified})`);
+          if (res.failures.length) out(`  Failures: ${res.failures.join(', ')}`);
+          out(`  network=${res.network} amount_msat=${res.amount_msat} payment_hash=${res.payment_hash}`);
+          out(`  Verification SHA-256: ${res.receipt_sha256}`);
+        }
+        return res.settlement_verified ? 0 : 1;
+      }
       if (positional[0] === 'verify-settlement' && opts['--rail'] && !['zcash-shielded', 'zcash-testnet'].includes(opts['--rail'])) {
-        throw new Error('verify-settlement currently supports --rail zcash-shielded or zcash-testnet');
+        throw new Error('verify-settlement currently supports --rail zcash-shielded, zcash-testnet or lightning');
       }
       if (!opts['--address'] || !opts['--txid'] || !opts['--ref-id'] || !opts['--commitment'] || !opts['--zatoshi']) {
         throw new Error('zcash verify requires --address, --txid, --ref-id, --commitment, and --zatoshi');

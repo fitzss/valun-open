@@ -8604,14 +8604,43 @@ def cmd_zcash(args):
 
 
 def _run_zcash_verify(args):
+    from . import bolt11 as vbolt
     from . import zcash as vz
     import base64 as _b64
     import urllib.request as _ureq
     try:
         rail = getattr(args, 'rail', None)
+        if rail == 'lightning':
+            if not getattr(args, 'bolt11', None):
+                print('verify-settlement --rail lightning requires --bolt11 <INV>', file=sys.stderr)
+                return 2
+            try:
+                res = vbolt.verify_bolt11_settlement(
+                    args.bolt11,
+                    preimage=getattr(args, 'preimage', None),
+                    sats=getattr(args, 'sats', None),
+                    ref_id=getattr(args, 'ref_id', None),
+                    commitment=getattr(args, 'commitment', None),
+                )
+            except vbolt.Bolt11Error as e:
+                print(f'valun verify-settlement ({e.code}): {e}', file=sys.stderr)
+                return 2
+            if getattr(args, 'json', False):
+                print(json.dumps(res))
+            else:
+                print(f"Lightning Settlement Verify ({res['rail']}): {res['status']} (settlement_verified={res['settlement_verified']})")
+                if res['failures']:
+                    print(f"  Failures: {', '.join(res['failures'])}")
+                print(f"  network={res['network']} amount_msat={res['amount_msat']} payment_hash={res['payment_hash']}")
+                print(f"  Verification SHA-256: {res['receipt_sha256']}")
+            return 0 if res['settlement_verified'] else 1
         if rail and rail not in ('zcash-shielded', 'zcash-testnet'):
-            print('verify-settlement currently supports --rail zcash-shielded or zcash-testnet', file=sys.stderr)
+            print('verify-settlement currently supports --rail zcash-shielded, zcash-testnet or lightning', file=sys.stderr)
             return 2
+        for req in ('address', 'txid', 'ref_id', 'commitment', 'zatoshi'):
+            if getattr(args, req, None) is None:
+                print(f'verify-settlement --rail {rail} requires --{req.replace("_", "-")}', file=sys.stderr)
+                return 2
         chain_witness = None
         decrypted_memo = args.memo
         if args.rpc_url:
@@ -10799,9 +10828,26 @@ def main(argv=None, prog=None):
         sp.add_argument('--rpc-pass', default=None)
         sp.add_argument('--json', action='store_true')
     _add_zverify_args(zcs.add_parser('verify', help='Phase Z2 viewing-key & ZIP-311 shielded settlement verifier'))
-    vs = sub.add_parser('verify-settlement', help='verify a net-residual settlement receipt (--rail zcash-shielded)')
+    vs = sub.add_parser('verify-settlement', help='verify a net-residual settlement receipt (--rail zcash-shielded or lightning)')
     vs.add_argument('--rail', default='zcash-shielded')
-    _add_zverify_args(vs)
+    vs.add_argument('--bolt11', default=None, help='lightning rail: the BOLT11 invoice to verify')
+    vs.add_argument('--preimage', default=None, help='lightning rail: 64-hex payment preimage')
+    vs.add_argument('--sats', type=int, default=None, help='lightning rail: expected amount in satoshis')
+    vs.add_argument('--address', default=None)
+    vs.add_argument('--txid', default=None)
+    vs.add_argument('--ref-id', default=None)
+    vs.add_argument('--commitment', default=None)
+    vs.add_argument('--zatoshi', type=int, default=None)
+    vs.add_argument('--viewing-key', default=None)
+    vs.add_argument('--memo', default=None)
+    vs.add_argument('--disclosure', default=None)
+    vs.add_argument('--kind', default='tab_settlement')
+    vs.add_argument('--network', default='valun-testnet-1')
+    vs.add_argument('--min-confirmations', type=int, default=1)
+    vs.add_argument('--rpc-url', default=None)
+    vs.add_argument('--rpc-user', default=None)
+    vs.add_argument('--rpc-pass', default=None)
+    vs.add_argument('--json', action='store_true')
     tk = sub.add_parser('task', help='Autonomous Micro-Task Clearinghouse: grab tasks, pre-grade anti-slop, PR gate, or init a $16 repo queue')
     tks = tk.add_subparsers(dest='task_action', required=True)
     for act in ('list', 'next'):

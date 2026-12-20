@@ -149,7 +149,12 @@ class TabsClient(unittest.TestCase):
     def test_preimage_is_checked_before_request_or_signature(self):
         preimage = '12' * 32
         payment_hash = hashlib.sha256(bytes.fromhex(preimage)).hexdigest()
-        self.record(proof={'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': 'lntbs-test'})
+        # a real BOLT11 invoice whose embedded p-tag is sha256(preimage) == payment_hash (#75)
+        import json as _json, os as _os
+        _p = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), 'spec', 'vectors', 'bolt11.json')
+        with open(_p, encoding='utf-8') as _f:
+            _v = _json.loads(_f.read())
+        self.record(proof={'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': _v['record']['matching']})
         self.assertEqual(self.calls[-1][2]['receipt']['proof']['payment_hash'], payment_hash)
         for proof, code in (({'preimage': preimage}, 'invalid_proof'),
                             ({'payment_hash': payment_hash}, 'invalid_proof'),
