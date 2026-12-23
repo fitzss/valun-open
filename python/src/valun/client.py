@@ -3802,6 +3802,20 @@ class Client:
                                                 'nothing was signed')
             if sha256_hex(bytes.fromhex(proof['preimage'])) != proof['payment_hash']:
                 raise ValunError('invalid_preimage', 'sha256(preimage) does not match payment_hash; nothing was signed')
+        if 'bolt11' in proof:
+            from .bolt11 import Bolt11Error, decode_bolt11
+            if not isinstance(proof.get('bolt11'), str) or not proof['bolt11']:
+                raise ValunError('invalid_proof', 'bolt11 must be a non-empty string; nothing was signed')
+            try:
+                invoice = decode_bolt11(proof['bolt11'])
+            except Bolt11Error as exc:
+                raise ValunError('invalid_proof', 'bolt11 invoice is not valid (%s); nothing was signed' % exc.code) from None
+            if 'preimage' not in proof and 'payment_hash' not in proof:
+                raise ValunError('invalid_proof', 'bolt11 must come with preimage or payment_hash; nothing was signed')
+            if 'payment_hash' in proof and proof['payment_hash'] != invoice['payment_hash']:
+                raise ValunError('invalid_proof', 'bolt11 payment_hash does not match payment_hash; nothing was signed')
+            if 'preimage' in proof and sha256_hex(bytes.fromhex(proof['preimage'])) != invoice['payment_hash']:
+                raise ValunError('invalid_preimage', 'sha256(preimage) does not match the bolt11 payment_hash; nothing was signed')
         view = self.tab(who) if statement is None else statement
         exact, digest = self._tab_statement(view)
         residual = exact.get('residual')

@@ -201,6 +201,8 @@ export {FLAGSHIP_TOOL_NAMES, GATE_TOOL_NAMES, flagshipEngineTools, flagshipMcpTo
 export {HOUSES_SCORECARD_MAX_BYTES, HousesScorecardError, fetchHousesScorecard, housesScorecardMcpTool} from './flagship_mcp.js';
 // Wave 58, 60 & 64: Zcash shielded net-residual settlement (ZIP-321 + 512B Orchard memo + Phase Z2/Z3 signed chain-witness verifier)
 export * as zcash from './zcash.js';
+export * as bolt11 from './bolt11.js';
+export {Bolt11Error, decodeBolt11, verifyBolt11Preimage, verifyLightningSettlement, verifySettlement} from './bolt11.js';
 export {
   ZCASH_PROTOCOL, ZCASH_VERIFY_PROTOCOL, ZCASH_VERIFY_PROTOCOL_V3, CHAIN_WITNESS_PROTOCOL, ZCASH_MEMO_PROTOCOL, ZCASH_RAIL_MAINNET, ZCASH_RAIL_TESTNET, ZCASH_MEMO_MAX_BYTES,
   ZATOSHI_PER_ZEC, MAX_ZATOSHI, ZCASH_KINDS, ILLUSTRATIVE_TESTNET_UA, ILLUSTRATIVE_TESTNET_UIVK,

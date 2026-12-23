@@ -26,6 +26,7 @@ import {CARD_ATTEST_PATH, cardAttestStatement, trackerCommitmentOf} from './card
 import {canonicalStrict} from './protocol.js';
 import {randomBytes as defaultRandomBytes} from './random.js';
 import * as records from './records.js';
+import {Bolt11Error, decodeBolt11} from './bolt11.js';
 import * as ergo from './ergo.js';
 import {monitor as monitorOwnAnchors} from './anchor_monitor.js';
 
@@ -2708,6 +2709,21 @@ export class Client {
         fail('invalid_proof', 'payment_hash and preimage must both be 64 lowercase hex characters');
       }
       if (sha256Hex(hexToBytes(proof.preimage)) !== proof.payment_hash) fail('invalid_preimage', 'sha256(preimage) does not match payment_hash');
+    }
+    if (Object.hasOwn(proof, 'bolt11')) {
+      if (typeof proof.bolt11 !== 'string' || !proof.bolt11) fail('invalid_proof', 'bolt11 must be a non-empty string');
+      let invoice;
+      try {
+        invoice = decodeBolt11(proof.bolt11);
+      } catch (e) {
+        if (e instanceof Bolt11Error) fail('invalid_proof', `bolt11 invoice is not valid (${e.code})`);
+        throw e;
+      }
+      if (!Object.hasOwn(proof, 'preimage') && !Object.hasOwn(proof, 'payment_hash')) fail('invalid_proof', 'bolt11 must come with preimage or payment_hash');
+      if (Object.hasOwn(proof, 'payment_hash') && proof.payment_hash !== invoice.payment_hash) fail('invalid_proof', 'bolt11 payment_hash does not match payment_hash');
+      if (Object.hasOwn(proof, 'preimage') && sha256Hex(hexToBytes(proof.preimage)) !== invoice.payment_hash) {
+        fail('invalid_preimage', 'sha256(preimage) does not match the bolt11 payment_hash');
+      }
     }
     const now = this.#now();
     timestamp ??= new Date(now).toISOString();

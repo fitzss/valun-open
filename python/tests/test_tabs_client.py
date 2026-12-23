@@ -18,6 +18,7 @@ SECRET = bytes.fromhex('11' * 32)
 PUBKEY = vb.public_key(SECRET).hex()
 BOB_KEY = vb.public_key(bytes.fromhex('22' * 32)).hex()
 NFT = 'ab' * 32
+BOLT11_INVOICE = 'lnbc2500u1pj48ugqpp5k6kv4qdqjwdg2mp4unzp3r54hytnr243633f5n8w08wsnhk5lj2qxqrrssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvk33ps'
 STAMP = '2026-01-02T12:00:01.000Z'
 
 
@@ -149,12 +150,31 @@ class TabsClient(unittest.TestCase):
     def test_preimage_is_checked_before_request_or_signature(self):
         preimage = '12' * 32
         payment_hash = hashlib.sha256(bytes.fromhex(preimage)).hexdigest()
-        self.record(proof={'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': 'lntbs-test'})
+        self.record(proof={'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': BOLT11_INVOICE})
         self.assertEqual(self.calls[-1][2]['receipt']['proof']['payment_hash'], payment_hash)
         for proof, code in (({'preimage': preimage}, 'invalid_proof'),
                             ({'payment_hash': payment_hash}, 'invalid_proof'),
                             ({'preimage': 'AB' * 32, 'payment_hash': payment_hash}, 'invalid_proof'),
                             ({'preimage': '13' * 32, 'payment_hash': payment_hash}, 'invalid_preimage')):
+            with self.subTest(proof=proof), mock.patch.object(self.c, '_sign') as sign:
+                self.calls.clear()
+                self.error(code, lambda: self.record(proof=proof))
+                sign.assert_not_called()
+                self.assertEqual(self.calls, [])
+
+    def test_bolt11_is_checked_against_preimage_and_payment_hash(self):
+        preimage = '12' * 32
+        payment_hash = hashlib.sha256(bytes.fromhex(preimage)).hexdigest()
+        self.record(proof={'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': BOLT11_INVOICE})
+        self.assertEqual(self.calls[-1][2]['receipt']['proof']['bolt11'], BOLT11_INVOICE)
+        other_preimage = '34' * 32
+        other_hash = hashlib.sha256(bytes.fromhex(other_preimage)).hexdigest()
+        for proof, code in (
+            ({'preimage': other_preimage, 'payment_hash': other_hash, 'bolt11': BOLT11_INVOICE}, 'invalid_proof'),
+            ({'preimage': preimage, 'payment_hash': payment_hash, 'bolt11': 'lntbs-test'}, 'invalid_proof'),
+            ({'payment_hash': payment_hash, 'bolt11': BOLT11_INVOICE}, 'invalid_proof'),
+            ({'payment_hash': payment_hash, 'bolt11': BOLT11_INVOICE}, 'invalid_proof'),
+        ):
             with self.subTest(proof=proof), mock.patch.object(self.c, '_sign') as sign:
                 self.calls.clear()
                 self.error(code, lambda: self.record(proof=proof))
