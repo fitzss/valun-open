@@ -25,6 +25,7 @@ import {createTabChallenge, withValunTab, TabClient, signTabVoucher, encodeTabHe
 import {COOP_CAPABILITIES, OFF_PEAK_WINDOWS, matchCoopCycles} from './coop.js';
 import {dispatchFlagshipMcpTool, fetchHousesScorecard, HousesScorecardError} from './flagship_mcp.js';
 import {buildZcashZip321Uri, parseZcashZip321Uri, verifyZcashShieldedSettlement} from './zcash.js';
+import {Bolt11Error, decodeBolt11, verifyLightningSettlement} from './bolt11.js';
 import {CURATED_VALUN_MICROTASKS, evaluateReputationTier, simulateMicrotaskEconomy, gradeMicrotaskSubmission, evaluateMicrotaskPrGate, renderMicrotaskGateWorkflow, buildRepoMicrotaskStarter} from './microtask.js';
 import {signEndorsementHop, endorseHopDigest, signPrOutcome, prOutcomeDigest, HOUSES_DEFAULT_SERVER, housesServerOrigin, underwriterBadgeMarkdown, formatScorecardSummary} from './endorse.js';
 import {evaluateUnifiedPrGate, renderUnifiedGateWorkflow, renderUnifiedGateActionWorkflow, gateReadmeBadgeMarkdown, cleanVouchFilePath, parseGitConfigOriginUrl, parseGithubRemoteUrl, gateActionReleasePin, gateActionReleaseOf, VOUCH_TD_MAX_BYTES} from './gate.js';
@@ -77,6 +78,7 @@ Public / offline commands (no local profile required):
   zcash decode <URI> [--json]
   zcash verify --address ADDR --txid HEX --ref-id ID --commitment HEX --zatoshi N [--viewing-key KEY] [--memo STR] [--rpc-url URL] [--json]
   verify-settlement --rail zcash-shielded --address ADDR --txid HEX --ref-id ID --commitment HEX --zatoshi N [--viewing-key KEY] [--memo STR] [--rpc-url URL] [--json]
+  verify-settlement --rail lightning --bolt11 INV --preimage HEX64 [--sats N] [--ref-id ID] [--commitment HEX] [--json]
   task next [--repo OWNER/REPO] [--class CLASS] [--json]
   task list [--repo OWNER/REPO] [--class CLASS] [--json]
   task grade --task-id ID (--diff-file FILE | --demo-slop | --demo-clean) [--pr-body TEXT] [--json]
@@ -1531,7 +1533,7 @@ export async function runCli(argv, {client, out = console.log, err = console.err
   try {
     const args = [...argv], positional = [], opts = {};
     const flags = new Set(['--wait', '--deep', '--ephemeral', '--json', '--markdown', '--security', '--allow-late', '--force', '--include-operator', '--exclude-operator', '--preview', '--write', '--demo-diff', '--demo-slop', '--demo-clean', '--passport', '--fail-on-slop', '--badge', '--standalone', '--read-only', '--version', '-V', '--help', '-h']);
-    const values = new Set(['--timeout', '--output', '-o', '--service', '--description', '--description-file', '--origin-deal', '--issuer', '--credits', '--repo', '--payee', '--counter-handle', '--min-bond', '--min-credits', '--limit', '--dir', '--state', '--issue', '--server', '--claimant', '--github-author', '--now-ms', '--diff-file', '--format', '--ref', '--base-url', '--kind', '--url', '--pack', '--invariants', '--handle', '--id', '--spec-file', '--manifest-file', '--maintainer', '--input', '--price', '--cap', '--offer', '--want', '--members-file', '--address', '--zatoshi', '--ref-id', '--commitment', '--label', '--zcash-address', '--task-id', '--class', '--pr-title', '--pr-body', '--pr-author', '--pr-number', '--reserve-usd', '--verified', '--forfeits', '--rail', '--txid', '--viewing-key', '--memo', '--disclosure', '--network', '--min-confirmations', '--rpc-url', '--rpc-user', '--rpc-pass', '--to', '--from', '--purpose', '--target', '--origin-ref', '--amount', '--chain-id', '--chain', '--hop', '--prev-hash', '--post', '--poll-seconds', '--focus', '--valun-handle', '--author-assoc', '--secret-key', '--profile-dir', '--outcome', '--evidence-sha', '--head-sha', '--revert-commit-sha', '--claim-id', '--claim-kind', '--backer', '--consideration', '--max-price', '--pr', '--mode', '--vouch-file', '--action-sha', '--token']);
+    const values = new Set(['--timeout', '--output', '-o', '--service', '--description', '--description-file', '--origin-deal', '--issuer', '--credits', '--repo', '--payee', '--counter-handle', '--min-bond', '--min-credits', '--limit', '--dir', '--state', '--issue', '--server', '--claimant', '--github-author', '--now-ms', '--diff-file', '--format', '--ref', '--base-url', '--kind', '--url', '--pack', '--invariants', '--handle', '--id', '--spec-file', '--manifest-file', '--maintainer', '--input', '--price', '--cap', '--offer', '--want', '--members-file', '--address', '--zatoshi', '--ref-id', '--commitment', '--label', '--zcash-address', '--task-id', '--class', '--pr-title', '--pr-body', '--pr-author', '--pr-number', '--reserve-usd', '--verified', '--forfeits', '--rail', '--txid', '--bolt11', '--preimage', '--sats', '--viewing-key', '--memo', '--disclosure', '--network', '--min-confirmations', '--rpc-url', '--rpc-user', '--rpc-pass', '--to', '--from', '--purpose', '--target', '--origin-ref', '--amount', '--chain-id', '--chain', '--hop', '--prev-hash', '--post', '--poll-seconds', '--focus', '--valun-handle', '--author-assoc', '--secret-key', '--profile-dir', '--outcome', '--evidence-sha', '--head-sha', '--revert-commit-sha', '--claim-id', '--claim-kind', '--backer', '--consideration', '--max-price', '--pr', '--mode', '--vouch-file', '--action-sha', '--token']);
     while (args.length) {
       const a = args.shift();
       if (flags.has(a)) opts[a] = true;
@@ -2409,8 +2411,25 @@ export async function runCli(argv, {client, out = console.log, err = console.err
     if ((positional[0] === 'zcash' && positional[1] === 'verify' && positional.length === 2)
       || (positional[0] === 'verify-settlement' && positional.length === 1)) {
       errorExitCode = 2;
+      if (positional[0] === 'verify-settlement' && opts['--rail'] === 'lightning') {
+        const res = verifyLightningSettlement({
+          bolt11: opts['--bolt11'] ?? null,
+          preimage: opts['--preimage'] ?? null,
+          sats: opts['--sats'] === undefined ? null : Number(opts['--sats']),
+          ref_id: opts['--ref-id'] ?? null,
+          commitment: opts['--commitment'] ?? null,
+        });
+        if (opts['--json']) out(JSON.stringify(res));
+        else {
+          out(`Lightning Settlement Verify (${res.network}): ${res.status} (settlement_verified=${res.settlement_verified}, amount_msat=${res.amount_msat})`);
+          if (res.failures.length) out(`  Failures: ${res.failures.join(', ')}`);
+          out(`  Payment hash: ${res.payment_hash}`);
+          out(`  Verification SHA-256: ${res.verification_sha256}`);
+        }
+        return res.settlement_verified ? 0 : 1;
+      }
       if (positional[0] === 'verify-settlement' && opts['--rail'] && !['zcash-shielded', 'zcash-testnet'].includes(opts['--rail'])) {
-        throw new Error('verify-settlement currently supports --rail zcash-shielded or zcash-testnet');
+        throw new Error('verify-settlement supports --rail zcash-shielded, zcash-testnet or lightning');
       }
       if (!opts['--address'] || !opts['--txid'] || !opts['--ref-id'] || !opts['--commitment'] || !opts['--zatoshi']) {
         throw new Error('zcash verify requires --address, --txid, --ref-id, --commitment, and --zatoshi');

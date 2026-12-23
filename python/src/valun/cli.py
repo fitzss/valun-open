@@ -8603,6 +8603,31 @@ def cmd_zcash(args):
     return 2
 
 
+def _run_lightning_verify(args):
+    from . import bolt11 as vb11
+    payload = {
+        'bolt11': getattr(args, 'bolt11', None),
+        'preimage': getattr(args, 'preimage', None),
+        'sats': getattr(args, 'sats', None),
+        'ref_id': getattr(args, 'ref_id', None),
+        'commitment': getattr(args, 'commitment', None),
+    }
+    try:
+        res = vb11.verify_lightning_settlement(payload)
+    except vb11.Bolt11Error as e:
+        print(f'valun lightning verify ({e.code}): {e}', file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(res))
+    else:
+        print(f"Lightning Settlement Verify ({res['network']}): {res['status']} (settlement_verified={res['settlement_verified']}, amount_msat={res['amount_msat']})")
+        if res['failures']:
+            print(f"  Failures: {', '.join(res['failures'])}")
+        print(f"  Payment hash: {res['payment_hash']}")
+        print(f"  Verification SHA-256: {res['verification_sha256']}")
+    return 0 if res['settlement_verified'] else 1
+
+
 def _run_zcash_verify(args):
     from . import zcash as vz
     import base64 as _b64
@@ -8676,6 +8701,12 @@ def _run_zcash_verify(args):
 
 
 def cmd_verify_settlement(args):
+    if getattr(args, 'rail', None) == 'lightning':
+        return _run_lightning_verify(args)
+    for field in ('address', 'txid', 'ref_id', 'commitment', 'zatoshi'):
+        if getattr(args, field, None) is None:
+            print('zcash verify requires --address, --txid, --ref-id, --commitment, and --zatoshi', file=sys.stderr)
+            return 2
     return _run_zcash_verify(args)
 
 
@@ -10783,11 +10814,11 @@ def main(argv=None, prog=None):
     zcd.add_argument('uri')
     zcd.add_argument('--json', action='store_true')
     def _add_zverify_args(sp):
-        sp.add_argument('--address', required=True)
-        sp.add_argument('--txid', required=True)
-        sp.add_argument('--ref-id', required=True)
-        sp.add_argument('--commitment', required=True)
-        sp.add_argument('--zatoshi', type=int, required=True)
+        sp.add_argument('--address', default=None)
+        sp.add_argument('--txid', default=None)
+        sp.add_argument('--ref-id', default=None)
+        sp.add_argument('--commitment', default=None)
+        sp.add_argument('--zatoshi', type=int, default=None)
         sp.add_argument('--viewing-key', default=None)
         sp.add_argument('--memo', default=None)
         sp.add_argument('--disclosure', default=None)
@@ -10799,9 +10830,12 @@ def main(argv=None, prog=None):
         sp.add_argument('--rpc-pass', default=None)
         sp.add_argument('--json', action='store_true')
     _add_zverify_args(zcs.add_parser('verify', help='Phase Z2 viewing-key & ZIP-311 shielded settlement verifier'))
-    vs = sub.add_parser('verify-settlement', help='verify a net-residual settlement receipt (--rail zcash-shielded)')
+    vs = sub.add_parser('verify-settlement', help='verify a net-residual settlement receipt (--rail zcash-shielded or lightning)')
     vs.add_argument('--rail', default='zcash-shielded')
     _add_zverify_args(vs)
+    vs.add_argument('--bolt11', default=None)
+    vs.add_argument('--preimage', default=None)
+    vs.add_argument('--sats', type=int, default=None)
     tk = sub.add_parser('task', help='Autonomous Micro-Task Clearinghouse: grab tasks, pre-grade anti-slop, PR gate, or init a $16 repo queue')
     tks = tk.add_subparsers(dest='task_action', required=True)
     for act in ('list', 'next'):
